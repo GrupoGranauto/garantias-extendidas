@@ -36,3 +36,19 @@ describe("nombre para saludar sacado del nombre completo", () => {
     expect(nombrePilaDe(null)).toBeNull();
   });
 });
+
+describe("copropietarios, signos y abreviaturas pegadas", () => {
+  it("corta en el conector: no saluda a dos personas", () => {
+    expect(nombrePilaDe("Garcia Lopez Juan Y/O Maria Perez")).toBe("Juan");
+    expect(nombrePilaDe("Garcia Lopez Juan Y / O Maria")).toBe("Juan");
+    expect(nombrePilaDe("Garcia Lopez Juan O Maria")).toBe("Juan");
+    expect(nombrePilaDe("Garcia Lopez Juan/Maria")).toBe("Juan");
+    expect(nombrePilaDe("Garcia Lopez Maria Y Jose")).toBe("Maria");
+    expect(nombrePilaDe("Garcia Lopez Rodrigo / Olga")).toBe("Rodrigo");
+  });
+  it("separa abreviaturas pegadas y quita signos sueltos", () => {
+    expect(nombrePilaDe("Garcia Lopez Ma.Del Carmen")).toBe("Maria del Carmen");
+    expect(nombrePilaDe("Garcia Lopez, Rafael")).toBe("Rafael");
+    expect(nombrePilaDe("Garcia Lopez Rafael,")).toBe("Rafael");
+  });
+});

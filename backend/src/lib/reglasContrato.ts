@@ -12,7 +12,7 @@ import {
   type ReglaContratoEntrada,
 } from "./contratoLogica.js";
 import { armarEnvioUnico } from "./masivos.js";
-import { plantillaNoUsable, usoDePlantilla, VENTANA_MASIVOS, type Componentes } from "./masivosLogica.js";
+import { plantillaNoUsable, VENTANA_MASIVOS, type Componentes } from "./masivosLogica.js";
 import { guardarContrato } from "./crmProceso.js";
 import { motivoSinTarea } from "./noContactarLogica.js";
 
@@ -137,9 +137,11 @@ async function sembrarSiVacio(sucursalId: string): Promise<void> {
   );
 }
 
+// Solo las que tienen guardado el uso «servicio» en «A quién»: el freno de la base (crm_motivo_no_enviar) toma como de campaña
+// a una plantilla sin reglas guardadas aunque Meta la tenga como de utilidad, y con eso omitiría la póliza a quien ya pagó.
 const plantillasDeServicio = (filas: Record<string, any>[]) =>
   filas
-    .filter((p) => usoDePlantilla(p.uso as string | null, p.categoria as string | null) === "servicio")
+    .filter((p) => p.uso === "servicio")
     .filter((p) => !plantillaNoUsable({ estado: p.estado, componentes: p.componentes as Componentes }, (p.indices as number[]).map(Number)))
     .map((p) => ({ id: p.id as string, nombre: p.nombre as string }));
 
@@ -327,12 +329,19 @@ export async function planificarReglasContrato(): Promise<number> {
 const cerrar = (cl: Consulta, id: string, estado: "hecho" | "omitido", motivo: string | null, tareaId: string | null = null) =>
   cl.query(`UPDATE crm_regla_contrato_ejecuciones SET estado = $2, motivo = $3, tarea_id = $4 WHERE id = $1`, [id, estado, motivo, tareaId]);
 
+/** Cada cuánto se reintenta una regla de WhatsApp si la plantilla o WhatsApp no están disponibles en ese momento. */
+const REINTENTO_MS = 15 * 60_000;
+
 /**
  * La acción de una regla de WhatsApp, dentro de la transacción del ejecutor: deja el mensaje en cola (el despachador de
- * masivos lo manda) o devuelve por qué no sale. En modo prueba solo a los teléfonos de prueba; fuera del horario de envíos
- * sale en la siguiente apertura, pero solo si para entonces sigue vigente.
+ * masivos lo manda en segundos), devuelve por qué no sale, o pide posponer la ejecución:
+ *  - Fuera del horario de envíos no se encola nada: la ejecución se mueve a la siguiente apertura y ahí se vuelve a revisar
+ *    todo (que el contrato siga en el estado, la regla encendida, el modo prueba y el freno). Si para entonces ya no está
+ *    vigente, no sale.
+ *  - Si la plantilla o WhatsApp no están disponibles (puede ser pasajero), se reintenta mientras siga vigente.
+ * La vigencia se mide desde el momento original (entrada al estado + espera), aunque la ejecución se haya pospuesto.
  */
-async function mandarWhatsappDeRegla(cl: Consulta, x: Record<string, any>): Promise<string | null> {
+async function mandarWhatsappDeRegla(cl: Consulta, x: Record<string, any>): Promise<string | null | { posponerA: Date }> {
   if (!x.plantilla_id) return "sin_plantilla";
   const pruebas = (x.telefonos_prueba as string[] | null) ?? [];
   if (pruebas.length > 0) {
@@ -342,14 +351,16 @@ async function mandarWhatsappDeRegla(cl: Consulta, x: Record<string, any>): Prom
     );
     if (!pruebas.includes((rows[0]?.tel as string | null) ?? "")) return "modo_prueba";
   }
+  const original = new Date(new Date(x.estado_desde as string).getTime() + (x.espera_horas as number) * 3_600_000);
+  const vigencia = (x.vence_horas as number | null) ?? null;
   const ahora = ahoraLocal();
-  let salida = new Date();
   if (!dentroDeVentana(ahora, VENTANA_MASIVOS)) {
     const abre = siguienteApertura(ahora, VENTANA_MASIVOS);
     const { rows } = await cl.query(`SELECT ($1::timestamp AT TIME ZONE '${ZONA_ENVIOS}') AS t`, [`${abre.fecha} ${abre.hora}:00`]);
-    salida = new Date(rows[0].t as string);
+    const salida = new Date(rows[0].t as string);
+    return dentroDeVigencia(salida, original, vigencia) ? { posponerA: salida } : "vencido";
   }
-  if (!dentroDeVigencia(salida, new Date(x.programado_para as string), (x.vence_horas as number | null) ?? null)) return "vencido";
+  if (!dentroDeVigencia(new Date(), original, vigencia)) return "vencido";
 
   const r = await armarEnvioUnico(cl, {
     origen: "contrato",
@@ -362,7 +373,11 @@ async function mandarWhatsappDeRegla(cl: Consulta, x: Record<string, any>): Prom
     sinLimiteDiario: true,
     registrarOmitido: false,
   });
-  if (!r.creado) return r.general ? "plantilla_no_disponible" : (r.motivo ?? "no_enviado");
+  if (!r.creado) {
+    if (!r.general) return r.motivo ?? "no_enviado";
+    const reintento = new Date(Date.now() + REINTENTO_MS);
+    return dentroDeVigencia(reintento, original, vigencia) ? { posponerA: reintento } : "plantilla_no_disponible";
+  }
   await cl.query(`INSERT INTO crm_actividades (sucursal_id, oportunidad_id, tipo, titulo, detalle) VALUES ($1, $2, 'regla_contrato', $3, $4)`, [
     x.sucursal_id,
     x.oportunidad_id,
@@ -380,7 +395,7 @@ async function ejecutarUna(): Promise<{ hubo: boolean; sucursal: string | null }
     await cliente.query("BEGIN");
     const { rows } = await cliente.query(
       `SELECT x.id, x.sucursal_id, x.oportunidad_id, x.estado_desde, x.programado_para, r.nombre, r.estado AS estado_regla, r.titulo, r.descripcion,
-              r.vence_horas, r.accion, r.plantilla_id, r.telefonos_prueba
+              r.vence_horas, r.accion, r.plantilla_id, r.telefonos_prueba, r.espera_horas
          FROM crm_regla_contrato_ejecuciones x JOIN crm_reglas_contrato r ON r.id = x.regla_id
         WHERE x.estado = 'pendiente' AND x.programado_para <= now() AND r.activa
         ORDER BY x.programado_para LIMIT 1 FOR UPDATE OF x SKIP LOCKED`,
@@ -430,8 +445,10 @@ async function ejecutarUna(): Promise<{ hubo: boolean; sucursal: string | null }
     }
 
     if (x.accion === "whatsapp") {
-      const motivo = await mandarWhatsappDeRegla(cliente, x);
-      if (motivo) await cerrar(cliente, x.id, "omitido", motivo);
+      const r = await mandarWhatsappDeRegla(cliente, x);
+      if (typeof r === "string") await cerrar(cliente, x.id, "omitido", r);
+      // Sigue pendiente: se vuelve a revisar completa a esa hora.
+      else if (r) await cliente.query(`UPDATE crm_regla_contrato_ejecuciones SET programado_para = $2 WHERE id = $1`, [x.id, r.posponerA.toISOString()]);
       await cliente.query("COMMIT");
       return { hubo: true, sucursal: null };
     }

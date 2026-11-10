@@ -3,6 +3,7 @@ import { CAMPANAS_CONOCIDAS, ZONA_ENVIOS, ahoraLocal, dentroDeVentana } from "./
 import { crearMasivoDePaso, type Resultado } from "./masivos.js";
 import { etiquetaCampana, ordenCampana, plantillaNoUsable, usoDePlantilla, VENTANA_MASIVOS, type Componentes } from "./masivosLogica.js";
 import { ESPERA_POR_OMISION_HORAS, validarConfigSeguimiento, type ConfigSeguimiento } from "./seguimientoLogica.js";
+import { SQL_PUEDE_SALIR_HOY } from "./automaticosSql.js";
 
 /**
  * Mensaje automático de seguimiento para leads en «Contactado» (pedido de Miguel Borbón, 19-oct-2026): la configuración por
@@ -65,8 +66,9 @@ export async function leerSeguimiento(sucursalId: string) {
       [sucursalId],
     ),
     pool.query(`SELECT id::text AS id FROM crm_etapas WHERE sucursal_id = $1 AND clave = 'contactado'`, [sucursalId]),
-    // Por campaña configurada: leads en «Contactado» esperando su seguimiento, a cuántos ya les toca (sin contar el modo
-    // prueba: es a cuántos les llegaría con la regla abierta a todos) y cuántos seguimientos salieron hoy.
+    // Por campaña (las conocidas y las configuradas, aunque nunca se hayan guardado: así al encender la primera vez se ve a
+    // cuántos les llegaría): leads en «Contactado» esperando su seguimiento, a cuántos ya les toca (sin contar el modo
+    // prueba) y cuántos seguimientos salieron hoy. Sin configuración se cuenta con la espera por omisión.
     pool.query(
       `SELECT cfg.campana,
               (SELECT count(*)::int FROM ${DESDE_PASOS}
@@ -78,9 +80,11 @@ export async function leerSeguimiento(sucursalId: string) {
                 WHERE m.sucursal_id = cfg.sucursal_id AND m.origen = 'seguimiento' AND m.campana = cfg.campana
                   AND e.estado IN ('enviado', 'entregado', 'leido')
                   AND (e.enviado_en AT TIME ZONE '${ZONA_ENVIOS}')::date = (now() AT TIME ZONE '${ZONA_ENVIOS}')::date) AS hoy
-         FROM crm_seguimiento_config cfg
-        WHERE cfg.sucursal_id = $1`,
-      [sucursalId],
+         FROM (SELECT c.campana, $1::uuid AS sucursal_id, x.plantilla_id,
+                      coalesce(x.espera_horas, ${ESPERA_POR_OMISION_HORAS}) AS espera_horas
+                 FROM (SELECT unnest($2::text[]) UNION SELECT campana FROM crm_seguimiento_config WHERE sucursal_id = $1) c(campana)
+                 LEFT JOIN crm_seguimiento_config x ON x.sucursal_id = $1 AND x.campana = c.campana) cfg`,
+      [sucursalId, [...CAMPANAS_CONOCIDAS]],
     ),
   ]);
 
@@ -175,6 +179,7 @@ export async function programarSeguimientos(): Promise<number> {
         AND ${SQL_EN_PRUEBA}
         AND ${SQL_EN_CONTACTADO}
         AND ${SQL_YA_TOCA}
+        AND ${SQL_PUEDE_SALIR_HOY}
       ORDER BY p.id
       LIMIT 200`,
   );

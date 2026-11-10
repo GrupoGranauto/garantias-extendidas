@@ -43,13 +43,22 @@ function capitalizar(palabra: string, enMedio: boolean): string {
   return p.charAt(0).toLocaleUpperCase("es-MX") + p.slice(1);
 }
 
+/** Conectores de copropietarios («Juan Y/O Maria», «Juan O Maria»): lo que sigue ya es otra persona. */
+const CONECTORES = new Set(["y", "o", "e", "y/o", "/", "-", "&"]);
+
 /** Inicial suelta o con punto («J.», «J»), que no sirve para saludar. «Ma.» no cuenta: es María. */
 const esInicial = (p: string) => /^[a-záéíóúñ]\.?$/i.test(p);
 
 export function nombrePilaDe(nombreCompleto: string | null | undefined): string | null {
   if (!nombreCompleto) return null;
   // Cualquier espacio cuenta, también los especiales (la base trae espacios no separables).
-  const palabras = nombreCompleto.split(/[\s  -​  　]+/).filter(Boolean);
+  const limpio = nombreCompleto
+    // «MA.DEL CARMEN» → «MA. DEL CARMEN»; «JUAN/MARIA» → «JUAN / MARIA».
+    .replace(/\.(?=\p{L})/gu, ". ")
+    .replace(/\s*\/\s*/g, " / ")
+    .replace(/(?<!\p{L})(y|o) \/ (o|y)(?!\p{L})/giu, "$1/$2");
+  const palabras = limpio.split(/[\s  -​  　]+/).map((p) => (CONECTORES.has(minus(p)) ? p : p.replace(/^[,;:()"'-]+|[,;:()"'-]+$/g, "")))
+    .filter(Boolean);
   if (palabras.length < 3) return null;
   if (palabras.some((p) => DE_EMPRESA.has(minus(p).replace(/[,;]+$/, "")) || /[&\d@]/.test(p))) return null;
 
@@ -67,7 +76,10 @@ export function nombrePilaDe(nombreCompleto: string | null | undefined): string 
   if (pendiente.length > 0) return null; // termina en partícula: no es un nombre normal
   if (bloques.length < 3) return null;
 
-  const nombres = bloques.slice(2).filter((b) => !(b.length === 1 && esInicial(b[0])));
+  // Los nombres van hasta el primer conector («Y/O», «O», «/»…): lo que sigue es otro titular.
+  const hastaConector = bloques.slice(2);
+  const corte = hastaConector.findIndex((b) => CONECTORES.has(minus(b[0])));
+  const nombres = (corte >= 0 ? hastaConector.slice(0, corte) : hastaConector).filter((b) => !(b.length === 1 && esInicial(b[0])));
   if (nombres.length === 0) return null;
 
   const primero = nombres[0];

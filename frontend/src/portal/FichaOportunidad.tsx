@@ -49,8 +49,12 @@ type SinRespuesta = {
   resultados: string[];
   /** La regla está en modo prueba y este lead no es de prueba. */
   fuera_de_prueba: boolean;
-  /** Su última llamada sí tuvo respuesta. */
+  /** Su última llamada no es de las que cuentan para el mensaje. */
   contesto: boolean;
+  /** Cómo fue su última llamada (para decir por qué no cuenta). */
+  ultima_llamada: string | null;
+  /** Un freno para siempre (baja, GE, pago, «Ahora no», lead cerrado), o null. */
+  freno: string | null;
   envio: { estado: string; motivo: string | null } | null;
 };
 
@@ -63,8 +67,10 @@ function textoSinRespuesta(s: SinRespuesta): string {
     if (s.envio.estado === "fallido") return `${m[0].toUpperCase()}${m.slice(1)} no se pudo entregar.`;
     return `No se le mandó ${m}${s.envio.motivo ? `: ${s.envio.motivo}` : ""}.`;
   }
+  if (s.freno) return `No se le va a mandar ${m}: ${s.freno}.`;
   if (!s.listo) return `${s.faltan === 1 ? "Falta 1" : `Faltan ${s.faltan}`} para mandarle ${m}.`;
-  if (s.contesto) return `Su última llamada sí tuvo respuesta: no se le manda ${m}.`;
+  if (s.contesto)
+    return s.ultima_llamada ? `Su última llamada fue «${s.ultima_llamada}»: con esa no se le manda ${m}.` : `Su última llamada no cuenta: no se le manda ${m}.`;
   if (s.fuera_de_prueba) return `Ya llegó, pero ${m} está en modo prueba y este lead no es de prueba.`;
   return `Ya llegó: ${m} sale en cuanto se pueda.`;
 }

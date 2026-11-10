@@ -2,6 +2,7 @@ import { getPool } from "./db.js";
 import { CAMPANAS_CONOCIDAS, ZONA_ENVIOS, ahoraLocal, dentroDeVentana } from "./campanasLogica.js";
 import { ETIQUETA_LLAMADA } from "./gestionLogica.js";
 import { crearMasivoDePaso, type Resultado } from "./masivos.js";
+import { SQL_PUEDE_SALIR_HOY } from "./automaticosSql.js";
 import {
   TEXTO_MOTIVO,
   etiquetaCampana,
@@ -79,7 +80,8 @@ export async function leerSinRespuesta(sucursalId: string) {
       [sucursalId],
     ),
     pool.query(`SELECT id::text AS id FROM crm_etapas WHERE sucursal_id = $1 AND clave = 'por_contactar'`, [sucursalId]),
-    // Por campaña configurada: cuántos leads ya llegaron al número de llamadas y esperan su mensaje (sin contar el modo
+    // Por campaña (las conocidas y las configuradas, aunque nunca se hayan guardado, con los valores por omisión): cuántos
+    // leads ya llegaron al número de llamadas y esperan su mensaje (sin contar el modo
     // prueba: es a cuántos les llegaría con la regla abierta a todos), y cuántos mensajes salieron hoy.
     pool.query(
       `SELECT cfg.campana,
@@ -90,9 +92,12 @@ export async function leerSinRespuesta(sucursalId: string) {
                 WHERE m.sucursal_id = cfg.sucursal_id AND m.origen = 'sin_respuesta' AND m.campana = cfg.campana
                   AND e.estado IN ('enviado', 'entregado', 'leido')
                   AND (e.enviado_en AT TIME ZONE '${ZONA_ENVIOS}')::date = (now() AT TIME ZONE '${ZONA_ENVIOS}')::date) AS hoy
-         FROM crm_sin_respuesta_config cfg
-        WHERE cfg.sucursal_id = $1`,
-      [sucursalId],
+         FROM (SELECT c.campana, $1::uuid AS sucursal_id, x.plantilla_id,
+                      coalesce(x.intentos, ${INTENTOS_POR_OMISION}) AS intentos,
+                      coalesce(x.resultados, $3::text[]) AS resultados
+                 FROM (SELECT unnest($2::text[]) UNION SELECT campana FROM crm_sin_respuesta_config WHERE sucursal_id = $1) c(campana)
+                 LEFT JOIN crm_sin_respuesta_config x ON x.sucursal_id = $1 AND x.campana = c.campana) cfg`,
+      [sucursalId, [...CAMPANAS_CONOCIDAS], [...RESULTADOS_POR_OMISION]],
     ),
   ]);
 
@@ -176,6 +181,12 @@ export async function avanceDelLead(sucursalId: string, oportunidadId: string) {
   const { rows } = await getPool().query(
     `SELECT cfg.intentos, cfg.resultados, ${SQL_LLAMADAS_QUE_CUENTAN} AS contadas, ${SQL_EN_PRUEBA} AS en_prueba,
             coalesce(${SQL_ULTIMA_CUENTA}, false) AS ultima_cuenta,
+            (SELECT a.detalle ->> 'resultado_llamada' FROM crm_actividades a
+              WHERE a.campana_id = p.id AND a.tipo = 'llamada' ORDER BY a.creado_en DESC LIMIT 1) AS ultima_llamada,
+            -- Lo mismo que excluye el motor (SQL_LISTO): lead que ya no está abierto o con un freno para siempre.
+            CASE WHEN o.estado <> 'abierta' THEN 'lead_' || o.estado
+                 WHEN cfg.plantilla_id IS NULL THEN NULL
+                 ELSE crm_motivo_no_enviar(o.id, cfg.plantilla_id, 'masivo') END AS freno,
             (SELECT count(*)::int FROM crm_actividades a WHERE a.campana_id = p.id AND a.tipo = 'llamada') AS llamadas,
             (SELECT jsonb_build_object('estado', e.estado, 'motivo', e.motivo) FROM crm_envios e JOIN crm_masivos m ON m.id = e.masivo_id
               WHERE e.campana_id = p.id AND m.origen = 'sin_respuesta' ORDER BY e.creado_en DESC LIMIT 1) AS envio
@@ -197,8 +208,11 @@ export async function avanceDelLead(sucursalId: string, oportunidadId: string) {
     resultados: (r.resultados as string[]).map((x) => ETIQUETA_LLAMADA[x as keyof typeof ETIQUETA_LLAMADA] ?? x),
     // Modo prueba y este lead no es de prueba: a él no le sale.
     fuera_de_prueba: r.en_prueba !== true,
-    // Su última llamada sí tuvo respuesta: ya no se le manda.
+    // Su última llamada no es de las que cuentan (contestó, o fue número inválido…): ya no se le manda.
     contesto: r.ultima_cuenta !== true && (r.llamadas as number) > 0,
+    ultima_llamada: r.ultima_llamada ? (ETIQUETA_LLAMADA[r.ultima_llamada as keyof typeof ETIQUETA_LLAMADA] ?? (r.ultima_llamada as string)) : null,
+    // Un freno para siempre (baja, GE, pago, «Ahora no», lead cerrado): no se le va a mandar.
+    freno: r.freno ? textoMotivo(r.freno as string) : null,
     envio: envio ? { estado: envio.estado, motivo: envio.motivo ? textoMotivo(envio.motivo) : null } : null,
   };
 }
@@ -222,6 +236,7 @@ async function listos(oportunidadId: string | null) {
         AND ($1::uuid IS NULL OR o.id = $1::uuid)
         AND ${SQL_EN_PRUEBA}
         AND ${SQL_LISTO}
+        AND ($1::uuid IS NOT NULL OR ${SQL_PUEDE_SALIR_HOY})
       ORDER BY p.id
       LIMIT 200`,
     [oportunidadId],
