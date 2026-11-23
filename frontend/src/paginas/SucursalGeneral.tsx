@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import Interruptor from "../componentes/Interruptor";
 import CampoArchivo from "../componentes/CampoArchivo";
 import Alerta from "../componentes/Alerta";
+import EstadoGuardado from "../componentes/EstadoGuardado";
 import { useImagen, type Imagen } from "../lib/useImagen";
 import { subirImagen } from "../lib/subirImagen";
 import { apiFetch } from "../lib/api";
@@ -105,29 +107,75 @@ export default function SucursalGeneral() {
         </div>
 
         <div className="seccion-campos">
-          <div className="pareja-campos">
-            <div className="campo-formulario">
-              <label htmlFor="nombre">
-                Nombre <span className="obligatorio">*</span>
-              </label>
-              <input
-                id="nombre"
-                type="text"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                placeholder="Nissan Hermosillo"
-              />
-            </div>
+          <div className="campo-formulario campo-ancho-medio">
+            <label htmlFor="nombre">
+              Nombre <span className="obligatorio">*</span>
+            </label>
+            <input
+              id="nombre"
+              type="text"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Nissan Hermosillo"
+              aria-required="true"
+            />
+          </div>
 
-            <div className="campo-formulario">
+          <div className="campo-formulario campo-ancho-medio">
+            <div className="campo-cabecera-fila">
               <label htmlFor="subdominio">Subdominio</label>
-              <div className="campo-con-sufijo">
-                <input id="subdominio" type="text" value={sucursal.subdominio} disabled />
-                <span className="campo-sufijo">.ge.autoinsights.mx</span>
+              <span className="campo-pista">Dirección del portal</span>
+            </div>
+            <div className="campo-con-sufijo">
+              <input id="subdominio" type="text" value={sucursal.subdominio} disabled />
+              <span className="campo-sufijo">.ge.autoinsights.mx</span>
+            </div>
+            <p className="campo-ayuda">
+              Fijo: la dirección ya está publicada y tiene su certificado de seguridad.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Identidad ---------- */}
+      <section className="seccion">
+        <div className="seccion-info">
+          <h2>Identidad visual</h2>
+          <p>Imágenes y color con los que se personaliza el portal de la sucursal.</p>
+        </div>
+
+        <div className="seccion-campos">
+          <div className="trio-campos">
+            <CampoArchivo etiqueta="Logo" recomendado="PNG transparente" imagen={logo} />
+            <CampoArchivo etiqueta="Logo para el menú" recomendado="Versión clara" imagen={logoPanel} />
+            <CampoArchivo etiqueta="Fondo de inicio de sesión" recomendado="1920×1080" imagen={imagenAcceso} />
+          </div>
+          <p className="campo-ayuda">
+            El logo sale en la pantalla de inicio de sesión. El del menú va sobre la barra lateral oscura;
+            si no subes uno, se usa el logo normal.
+          </p>
+
+          <div className="campo-formulario">
+            <label htmlFor="color">Color del panel</label>
+            <div className="campo-color">
+              <input
+                id="color"
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+              />
+              <input
+                type="text"
+                className="campo-color-texto"
+                value={color.toUpperCase()}
+                onChange={(e) => setColor(e.target.value)}
+                spellCheck={false}
+                aria-label="Código del color"
+              />
+              <div className="color-muestra">
+                <span className="suc-color-boton" style={{ background: color }}>Botón</span>
+                <span className="suc-color-texto" style={{ color }}>Enlaces y acentos</span>
               </div>
-              <p className="campo-ayuda">
-                No se puede cambiar: ya tiene DNS y certificado emitidos para este nombre.
-              </p>
             </div>
           </div>
         </div>
@@ -137,7 +185,7 @@ export default function SucursalGeneral() {
       <section className="seccion">
         <div className="seccion-info">
           <h2>Acceso</h2>
-          <p>Controla si la sucursal puede entrar y con qué métodos.</p>
+          <p>Controla con qué métodos entra el personal y qué ve si el acceso está cerrado.</p>
         </div>
 
         <div className="seccion-campos">
@@ -150,11 +198,19 @@ export default function SucursalGeneral() {
               />
               <p className="campo-ayuda">Además del acceso con correo y contraseña.</p>
             </div>
-          </div>
 
-          <p className="campo-ayuda">
-            El estado (activa/inactiva) se cambia desde el listado, con el interruptor de esa fila.
-          </p>
+            <div className="opcion">
+              <div className="suc-estado-lectura">
+                Estado de la sucursal
+                <span className={`pastilla pastilla-punto ${sucursal.activa ? "pastilla-bien" : "pastilla-neutral"}`}>
+                  {sucursal.activa ? "Activa" : "Inactiva"}
+                </span>
+              </div>
+              <p className="campo-ayuda" style={{ marginLeft: 0 }}>
+                Se cambia desde el <Link to="/sucursales">listado</Link>, con el interruptor de su fila.
+              </p>
+            </div>
+          </div>
 
           <div className="campo-formulario">
             <div className="campo-cabecera-fila">
@@ -172,56 +228,17 @@ export default function SucursalGeneral() {
         </div>
       </section>
 
-      {/* ---------- Identidad ---------- */}
-      <section className="seccion">
-        <div className="seccion-info">
-          <h2>Identidad visual</h2>
-          <p>Imágenes y color con los que se personaliza el panel de la sucursal.</p>
-        </div>
-
-        <div className="seccion-campos">
-          <div className="trio-campos">
-            <CampoArchivo etiqueta="Logo" recomendado="PNG" imagen={logo} />
-            <CampoArchivo etiqueta="Logo para panel" recomendado="Claro" imagen={logoPanel} />
-            <CampoArchivo
-              etiqueta="Imagen de acceso"
-              recomendado="1920×1080"
-              imagen={imagenAcceso}
-            />
-          </div>
-
-          <div className="campo-formulario">
-            <label htmlFor="color">Color del panel</label>
-            <div className="campo-color">
-              <input
-                id="color"
-                type="color"
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-              />
-              <input
-                type="text"
-                className="campo-color-texto"
-                value={color.toUpperCase()}
-                onChange={(e) => setColor(e.target.value)}
-                spellCheck={false}
-              />
-              <div className="color-muestra" style={{ background: color }}>
-                <span>Botones y acentos</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <footer className="barra-acciones">
-        <p>
-          {paso ?? (
+        <EstadoGuardado
+          error={error}
+          guardado={guardado}
+          paso={paso}
+          reposo={
             <>
               Los campos marcados con <span className="obligatorio">*</span> son obligatorios.
             </>
-          )}
-        </p>
+          }
+        />
         <div className="pagina-acciones">
           <button type="submit" className="boton-guardar" disabled={enviando}>
             {enviando ? "Guardando…" : "Guardar cambios"}

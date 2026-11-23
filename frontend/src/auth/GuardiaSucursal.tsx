@@ -19,7 +19,6 @@ const PANTALLAS_PORTAL = {
   tareas: () => import("../portal/Tareas"),
   inicio: () => import("../portal/InicioPortal"),
   automatizaciones: () => import("../portal/Automatizaciones"),
-  reportes: () => import("../portal/Reportes"),
   equipo: () => import("../portal/Equipo"),
 };
 const PlantillasListado = lazy(PANTALLAS_PORTAL.plantillas);
@@ -29,7 +28,6 @@ const Chat = lazy(PANTALLAS_PORTAL.chat);
 const Tareas = lazy(PANTALLAS_PORTAL.tareas);
 const InicioPortal = lazy(PANTALLAS_PORTAL.inicio);
 const Automatizaciones = lazy(PANTALLAS_PORTAL.automatizaciones);
-const Reportes = lazy(PANTALLAS_PORTAL.reportes);
 const Equipo = lazy(PANTALLAS_PORTAL.equipo);
 
 /**
@@ -130,7 +128,7 @@ export default function GuardiaSucursal() {
       : NAVEGACION_PORTAL.map((g) => ({
           ...g,
           secciones: g.secciones.filter((s) => s.ruta !== "/plantillas" && s.ruta !== "/automatizaciones" && s.ruta !== "/equipo"),
-        }));
+        })).filter((g) => g.secciones.length > 0);
 
     return (
       <Suspense fallback={<Cargador pantalla />}>
@@ -142,6 +140,7 @@ export default function GuardiaSucursal() {
               logo={portal.logoPanel ?? portal.logo}
               logoAlt={portal.nombre}
               perfil={perfil}
+              tituloEnBarra
             />
           }
         >
@@ -149,7 +148,6 @@ export default function GuardiaSucursal() {
           <Route path="/chat" element={<Chat />} />
           <Route path="/base-datos" element={<BaseDatos />} />
           <Route path="/tareas" element={<Tareas />} />
-          <Route path="/reportes" element={<Reportes />} />
           {esAdmin && <Route path="/equipo" element={<Equipo />} />}
           {esAdmin && <Route path="/automatizaciones" element={<Automatizaciones />} />}
           {esAdmin && <Route path="/plantillas" element={<PlantillasListado />} />}

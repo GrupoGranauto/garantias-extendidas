@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import { IconoCheck } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { formatoWhatsApp } from "../lib/formatoWhatsApp";
 import { textoResultado } from "../lib/resultadoBdc";
@@ -180,36 +181,36 @@ export default function EnviarMasivo({ sucursalId, ids, descripcion, onCerrar, o
         <h2 id="masivo-titulo">Enviar WhatsApp</h2>
         <p>
           {descripcion ?? `${ids.length.toLocaleString("es-MX")} ${ids.length === 1 ? "fila elegida" : "filas elegidas"}.`} Solo se pueden mandar plantillas
-          aprobadas por Meta.
+          aprobadas por WhatsApp.
         </p>
 
         {!opciones && !error && <Cargador />}
 
         {opciones && (
           <>
-            <div className="masivo-campanas" role="tablist" aria-label="Campaña">
+            <div className="masivo-campanas" role="group" aria-label="Campaña">
               {opciones.campanas.map((c) => (
                 <button
                   key={c.valor}
                   type="button"
-                  role="tab"
-                  aria-selected={campana === c.valor}
+                  aria-pressed={campana === c.valor}
                   className={`masivo-chip${campana === c.valor ? " masivo-chip-activo" : ""}`}
                   onClick={() => elegirCampana(c.valor)}
                   disabled={enviando}
                 >
+                  {campana === c.valor && <IconoCheck className="icono-inline masivo-chip-check" />}
                   {c.etiqueta}
                   {c.n > 0 && <span>{c.n.toLocaleString("es-MX")}</span>}
                 </button>
               ))}
               <button
                 type="button"
-                role="tab"
-                aria-selected={campana === GENERALES}
+                aria-pressed={campana === GENERALES}
                 className={`masivo-chip${campana === GENERALES ? " masivo-chip-activo" : ""}`}
                 onClick={() => elegirCampana(GENERALES)}
                 disabled={enviando}
               >
+                {campana === GENERALES && <IconoCheck className="icono-inline masivo-chip-check" />}
                 Generales
                 {generales > 0 && <span>{generales}</span>}
               </button>
@@ -289,7 +290,14 @@ export default function EnviarMasivo({ sucursalId, ids, descripcion, onCerrar, o
           </div>
         )}
 
-        <div className="modal-acciones">
+        {/* Pie fijo dentro del modal: el botón de enviar se ve sin bajar hasta el final. */}
+        <div className="modal-acciones masivo-pie">
+          {revision && revision.enviar > 0 && (
+            <span className="masivo-pie-resumen">
+              Le llega a {revision.enviar.toLocaleString("es-MX")}
+              {omitidos > 0 && ` · se omiten ${omitidos.toLocaleString("es-MX")}`}
+            </span>
+          )}
           <button type="button" className="boton-secundario-claro" onClick={onCerrar} disabled={enviando}>
             Cancelar
           </button>

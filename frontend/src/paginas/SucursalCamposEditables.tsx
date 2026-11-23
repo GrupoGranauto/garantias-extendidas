@@ -1,7 +1,9 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import Alerta from "../componentes/Alerta";
+import EstadoGuardado from "../componentes/EstadoGuardado";
 import Cargador from "../componentes/Cargador";
-import { IconoCalendario } from "../componentes/Iconos";
+import { IconoBaseDatos, IconoCalendario, IconoMas, IconoTareas, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { useSucursal } from "./SucursalEditLayout";
 
@@ -25,6 +27,16 @@ type Campo = {
 };
 
 const COLOR_POR_DEFECTO = "#493f91";
+
+const TIPO_LEGIBLE: Record<string, string> = {
+  texto: "Texto",
+  entero: "Número entero",
+  decimal: "Decimal",
+  booleano: "Sí / No",
+  fecha: "Fecha",
+  fecha_hora: "Fecha y hora",
+  uuid: "Identificador",
+};
 
 export default function SucursalCamposEditables() {
   const { sucursal } = useSucursal();
@@ -150,96 +162,112 @@ export default function SucursalCamposEditables() {
 
       {!configurado && (
         <div className="marcador">
-          <strong>Primero define la entidad</strong>
-          <span>Crea la tabla en la pestaña «Base de datos» para poder configurar sus campos editables.</span>
+          <span className="suc-marcador-icono">
+            <IconoBaseDatos />
+          </span>
+          <strong>Primero define la base de datos</strong>
+          <span>Crea su estructura en la pestaña «Base de datos» para poder configurar cómo se captura cada campo.</span>
+          <Link to={`/sucursales/${sucursal.id}/base-datos`} className="boton-tenue">
+            Ir a Base de datos
+          </Link>
         </div>
       )}
 
       {configurado && campos.length === 0 && (
         <div className="marcador">
-          <strong>No hay campos editables</strong>
-          <span>Esta entidad no tiene campos de origen «Back» (los que captura el personal).</span>
+          <span className="suc-marcador-icono">
+            <IconoTareas />
+          </span>
+          <strong>No hay campos que capture el personal</strong>
+          <span>Todos los campos de esta base de datos vienen de la fuente (origen «API»).</span>
         </div>
       )}
 
-      {campos.map((campo) => (
-        <section className="seccion" key={campo.nombre_tecnico}>
+      {campos.length > 0 && (
+        <section className="seccion">
           <div className="seccion-info">
-            <h2>{campo.nombre_visible}</h2>
-            <p>
-              <code>{campo.nombre_tecnico}</code>
-            </p>
+            <h2>Campos del personal</h2>
+            <p>Los de texto pueden ser libres o una lista con colores; los demás tipos no se configuran.</p>
           </div>
-          <div className="seccion-campos">
-            {campo.tipo === "fecha" ? (
-              <p className="campo-ayuda" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <IconoCalendario className="icono-inline" /> Fecha — se edita con <strong>calendario</strong> (no configurable).
-              </p>
-            ) : campo.tipo !== "texto" ? (
-              <p className="campo-ayuda">
-                Tipo <strong>{campo.tipo}</strong> — se edita directo, sin configuración.
-              </p>
-            ) : (
-              <>
-                <div className="campo-formulario">
-                  <label htmlFor={`tipo-${campo.nombre_tecnico}`}>¿Cómo se captura?</label>
+          <div className="seccion-campos suc-lista">
+            {campos.map((campo) => (
+              <div className="suc-lista-fila" key={campo.nombre_tecnico}>
+                <div className="suc-lista-dato">
+                  <strong>{campo.nombre_visible}</strong>
+                  <code>{campo.nombre_tecnico}</code>
+                </div>
+                <span className="pastilla pastilla-neutral">{TIPO_LEGIBLE[campo.tipo] ?? campo.tipo}</span>
+
+                {campo.tipo === "fecha" ? (
+                  <span className="suc-lista-fijo" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <IconoCalendario className="icono-inline" /> Se edita con calendario
+                  </span>
+                ) : campo.tipo !== "texto" ? (
+                  <span className="suc-lista-fijo">Se edita directo, sin configuración</span>
+                ) : (
                   <select
                     id={`tipo-${campo.nombre_tecnico}`}
                     value={campo.editor_tipo}
                     onChange={(e) => actualizar(campo.nombre_tecnico, { editor_tipo: e.target.value as EditorTipo })}
+                    aria-label={`Cómo se captura ${campo.nombre_visible}`}
                   >
                     <option value="texto">Texto libre</option>
                     <option value="lista">Lista desplegable</option>
                   </select>
-                </div>
+                )}
 
-                {campo.editor_tipo === "lista" && (
-                  <div className="campo-formulario">
-                    <label>Opciones (etiquetas)</label>
+                {campo.tipo === "texto" && campo.editor_tipo === "lista" && (
+                  <div className="suc-opciones">
+                    <span className="suc-opciones-titulo">Opciones de la lista</span>
+                    {campo.opciones.length === 0 && (
+                      <p className="campo-ayuda">Agrega al menos una opción para poder guardar.</p>
+                    )}
                     {campo.opciones.map((op, i) => (
-                      <div className="fila-opcion-etiqueta" key={i} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+                      <div className="suc-opcion-fila" key={i}>
                         <input
                           type="color"
                           value={op.color}
                           onChange={(e) => cambiarOpcion(campo.nombre_tecnico, i, { color: e.target.value })}
                           title="Color de la etiqueta"
-                          style={{ width: 44, height: 36, padding: 2, flex: "0 0 auto" }}
+                          aria-label={`Color de la opción ${i + 1}`}
                         />
                         <input
                           type="text"
                           value={op.valor}
                           onChange={(e) => cambiarOpcion(campo.nombre_tecnico, i, { valor: e.target.value })}
                           placeholder="Nombre de la opción"
-                          style={{ flex: 1 }}
+                          aria-label={`Nombre de la opción ${i + 1}`}
                         />
                         <span className="etiqueta-chip" style={{ "--chip": op.color } as CSSProperties}>
                           {op.valor || "Ejemplo"}
                         </span>
                         <button
                           type="button"
-                          className="boton-tenue"
+                          className="boton-tenue boton-peligro boton-icono-sm"
                           onClick={() => quitarOpcion(campo.nombre_tecnico, i)}
-                          aria-label="Quitar opción"
+                          aria-label={`Quitar opción ${i + 1}`}
                         >
-                          ✕
+                          <IconoXMarca />
                         </button>
                       </div>
                     ))}
-                    <div>
+                    <div className="suc-agregar">
                       <button type="button" className="boton-tenue" onClick={() => agregarOpcion(campo.nombre_tecnico)}>
-                        + Agregar opción
+                        <IconoMas />
+                        Agregar opción
                       </button>
                     </div>
                   </div>
                 )}
-              </>
-            )}
+              </div>
+            ))}
           </div>
         </section>
-      ))}
+      )}
 
       {configurado && campos.some((c) => c.tipo === "texto") && (
         <footer className="barra-acciones">
+          <EstadoGuardado error={error} guardado={guardado} />
           <div className="pagina-acciones">
             <button type="submit" className="boton-guardar" disabled={enviando}>
               {enviando ? "Guardando…" : "Guardar cambios"}

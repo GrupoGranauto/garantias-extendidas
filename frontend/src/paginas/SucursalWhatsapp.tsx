@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Interruptor from "../componentes/Interruptor";
 import Alerta from "../componentes/Alerta";
+import BotonCopiar from "../componentes/BotonCopiar";
+import EstadoGuardado from "../componentes/EstadoGuardado";
 import Cargador from "../componentes/Cargador";
 import { apiFetch } from "../lib/api";
 import { useSucursal } from "./SucursalEditLayout";
@@ -123,10 +125,11 @@ export default function SucursalWhatsapp() {
   }
 
   const urlWebhook = `https://${sucursal.subdominio}.${DOMINIO}/api/webhooks/whatsapp`;
+  const columnaVisible = campos.find((c) => c.nombre_tecnico === columnaTelefono)?.nombre_visible;
 
   return (
     <form onSubmit={onSubmit}>
-      <p className="pestana-descripcion">Datos de la API de Meta para recibir y enviar mensajes de esta sucursal.</p>
+      <p className="pestana-descripcion">Datos de la cuenta de Meta para recibir y enviar mensajes de esta sucursal.</p>
 
       {error && (
         <div className="aviso-formulario">
@@ -139,30 +142,36 @@ export default function SucursalWhatsapp() {
         </div>
       )}
 
-      {/* ---------- Webhook ---------- */}
+      {/* ---------- Estado ---------- */}
       <section className="seccion">
         <div className="seccion-info">
-          <h2>Webhook</h2>
-          <p>Regístralo en Meta &gt; WhatsApp &gt; Configuración, junto con el verify token.</p>
+          <h2>Estado</h2>
+          <p>Si la integración está encendida y qué falta por configurar.</p>
         </div>
 
         <div className="seccion-campos">
-          <div className="campo-formulario">
-            <label htmlFor="url-webhook">URL de callback</label>
-            <input id="url-webhook" type="text" value={urlWebhook} readOnly />
+          <div className="opcion">
+            <Interruptor etiqueta="Integración activa" activo={activo} onChange={setActivo} />
+            <p className="campo-ayuda">Apagado, los mensajes entrantes se ignoran para esta sucursal.</p>
           </div>
 
-          <div className="campo-formulario">
-            <label htmlFor="verify-token">Webhook Verify Token</label>
-            <input
-              id="verify-token"
-              type="text"
-              value={verifyToken}
-              onChange={(e) => setVerifyToken(e.target.value)}
-              placeholder="Un texto que tú inventas y repites en Meta"
-              spellCheck={false}
-            />
-            <p className="campo-ayuda">Debe ser exactamente el mismo valor que captures en el panel de Meta.</p>
+          <div className="suc-resumen" aria-label="Resumen de la configuración">
+            <span className={`pastilla pastilla-punto ${phoneNumberId.trim() ? "pastilla-bien" : "pastilla-pendiente"}`}>
+              <strong>Número</strong>
+              {numeroTelefono.trim() || (phoneNumberId.trim() ? "Configurado" : "Falta")}
+            </span>
+            <span className={`pastilla pastilla-punto ${tieneAccessToken ? "pastilla-bien" : "pastilla-pendiente"}`}>
+              <strong>Access Token</strong>
+              {tieneAccessToken ? "Guardado" : "Falta"}
+            </span>
+            <span className={`pastilla pastilla-punto ${tieneAppSecret ? "pastilla-bien" : "pastilla-pendiente"}`}>
+              <strong>App Secret</strong>
+              {tieneAppSecret ? "Guardado" : "Falta"}
+            </span>
+            <span className={`pastilla pastilla-punto ${columnaTelefono ? "pastilla-bien" : "pastilla-neutral"}`}>
+              <strong>Columna de teléfono</strong>
+              {columnaVisible ?? (columnaTelefono || "Sin configurar")}
+            </span>
           </div>
         </div>
       </section>
@@ -170,26 +179,35 @@ export default function SucursalWhatsapp() {
       {/* ---------- Identificadores ---------- */}
       <section className="seccion">
         <div className="seccion-info">
-          <h2>Identificadores de Meta</h2>
+          <h2>Cuenta de Meta</h2>
           <p>Se obtienen desde WhatsApp Manager, dentro de la app de Meta for Developers.</p>
         </div>
 
         <div className="seccion-campos">
-          <div className="trio-campos">
-            <div className="campo-formulario">
-              <label htmlFor="app-id">App ID</label>
-              <input
-                id="app-id"
-                type="text"
-                value={appId}
-                onChange={(e) => setAppId(e.target.value)}
-                placeholder="ID de la app de Meta for Developers"
-                spellCheck={false}
-              />
+          <div className="campo-formulario">
+            <div className="campo-cabecera-fila">
+              <label htmlFor="phone-number-id">
+                Phone Number ID <span className="obligatorio">*</span>
+              </label>
+              <span className="campo-pista">ID del número</span>
             </div>
+            <input
+              id="phone-number-id"
+              type="text"
+              value={phoneNumberId}
+              onChange={(e) => setPhoneNumberId(e.target.value)}
+              placeholder="ID del número dentro de la WABA"
+              spellCheck={false}
+              aria-required="true"
+            />
+          </div>
 
+          <div className="pareja-campos">
             <div className="campo-formulario">
-              <label htmlFor="waba-id">WABA ID</label>
+              <div className="campo-cabecera-fila">
+                <label htmlFor="waba-id">WABA ID</label>
+                <span className="campo-pista">Cuenta de WhatsApp Business</span>
+              </div>
               <input
                 id="waba-id"
                 type="text"
@@ -201,22 +219,26 @@ export default function SucursalWhatsapp() {
             </div>
 
             <div className="campo-formulario">
-              <label htmlFor="phone-number-id">
-                Phone Number ID <span className="obligatorio">*</span>
-              </label>
+              <div className="campo-cabecera-fila">
+                <label htmlFor="app-id">App ID</label>
+                <span className="campo-pista">App de Meta for Developers</span>
+              </div>
               <input
-                id="phone-number-id"
+                id="app-id"
                 type="text"
-                value={phoneNumberId}
-                onChange={(e) => setPhoneNumberId(e.target.value)}
-                placeholder="ID del número dentro de la WABA"
+                value={appId}
+                onChange={(e) => setAppId(e.target.value)}
+                placeholder="ID de la app de Meta for Developers"
                 spellCheck={false}
+                aria-describedby="app-id-ayuda"
               />
+              <p className="campo-ayuda" id="app-id-ayuda">
+                Hace falta para subir imágenes, videos o documentos de muestra en las plantillas.
+              </p>
             </div>
           </div>
-          <p className="campo-ayuda">El App ID hace falta para subir imágenes, videos o documentos de muestra en las plantillas.</p>
 
-          <div className="campo-formulario">
+          <div className="campo-formulario campo-ancho-medio">
             <label htmlFor="numero">Número de teléfono</label>
             <input
               id="numero"
@@ -230,6 +252,50 @@ export default function SucursalWhatsapp() {
         </div>
       </section>
 
+      {/* ---------- Credenciales ---------- */}
+      <section className="seccion">
+        <div className="seccion-info">
+          <h2>Credenciales</h2>
+          <p>Se guardan cifradas y nunca se muestran de nuevo. Déjalas vacías para conservar la actual.</p>
+        </div>
+
+        <div className="seccion-campos">
+          <div className="pareja-campos">
+            <div className="campo-formulario">
+              <div className="campo-cabecera-fila">
+                <label htmlFor="access-token">Access Token</label>
+                {tieneAccessToken && <span className="pastilla pastilla-bien">Guardado</span>}
+              </div>
+              <input
+                id="access-token"
+                type="password"
+                value={accessToken}
+                onChange={(e) => setAccessToken(e.target.value)}
+                placeholder={tieneAccessToken ? "Escribe uno nuevo solo para reemplazarlo" : "Token permanente de la app"}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+
+            <div className="campo-formulario">
+              <div className="campo-cabecera-fila">
+                <label htmlFor="app-secret">App Secret</label>
+                {tieneAppSecret && <span className="pastilla pastilla-bien">Guardado</span>}
+              </div>
+              <input
+                id="app-secret"
+                type="password"
+                value={appSecret}
+                onChange={(e) => setAppSecret(e.target.value)}
+                placeholder={tieneAppSecret ? "Escribe uno nuevo solo para reemplazarlo" : "Para validar la firma del webhook"}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ---------- Plantillas automáticas ---------- */}
       <section className="seccion">
         <div className="seccion-info">
@@ -238,7 +304,7 @@ export default function SucursalWhatsapp() {
         </div>
 
         <div className="seccion-campos">
-          <div className="campo-formulario">
+          <div className="campo-formulario campo-ancho-medio">
             <label htmlFor="columna-telefono">Columna de teléfono</label>
             <select id="columna-telefono" value={columnaTelefono} onChange={(e) => setColumnaTelefono(e.target.value)}>
               <option value="">Sin configurar</option>
@@ -257,55 +323,47 @@ export default function SucursalWhatsapp() {
         </div>
       </section>
 
-      {/* ---------- Credenciales ---------- */}
+      {/* ---------- Webhook ---------- */}
       <section className="seccion">
         <div className="seccion-info">
-          <h2>Credenciales</h2>
-          <p>Se guardan cifradas y nunca se muestran de nuevo. Déjalas vacías para conservar la actual.</p>
+          <h2>Webhook</h2>
+          <p>Regístralo en Meta &gt; WhatsApp &gt; Configuración, junto con el verify token.</p>
         </div>
 
         <div className="seccion-campos">
-          <div className="pareja-campos">
-            <div className="campo-formulario">
-              <label htmlFor="access-token">Access Token</label>
-              <input
-                id="access-token"
-                type="password"
-                value={accessToken}
-                onChange={(e) => setAccessToken(e.target.value)}
-                placeholder={tieneAccessToken ? "•••••••• (ya configurado)" : "Token permanente de la app"}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              {tieneAccessToken && <p className="campo-ayuda">Ya hay uno guardado.</p>}
+          <div className="campo-formulario">
+            <div className="campo-cabecera-fila">
+              <label htmlFor="url-webhook">URL de callback</label>
+              <BotonCopiar texto={urlWebhook} />
             </div>
-
-            <div className="campo-formulario">
-              <label htmlFor="app-secret">App Secret</label>
-              <input
-                id="app-secret"
-                type="password"
-                value={appSecret}
-                onChange={(e) => setAppSecret(e.target.value)}
-                placeholder={tieneAppSecret ? "•••••••• (ya configurado)" : "Para validar la firma del webhook"}
-                autoComplete="off"
-                spellCheck={false}
-              />
-              {tieneAppSecret && <p className="campo-ayuda">Ya hay uno guardado.</p>}
-            </div>
+            <input id="url-webhook" type="text" value={urlWebhook} readOnly className="suc-mono" />
           </div>
 
-          <div className="opcion">
-            <Interruptor etiqueta="Integración activa" activo={activo} onChange={setActivo} />
-            <p className="campo-ayuda">Apagado, los mensajes entrantes se ignoran para esta sucursal.</p>
+          <div className="campo-formulario">
+            <label htmlFor="verify-token">Webhook Verify Token</label>
+            <input
+              id="verify-token"
+              type="text"
+              value={verifyToken}
+              onChange={(e) => setVerifyToken(e.target.value)}
+              placeholder="Un texto que tú inventas y repites en Meta"
+              spellCheck={false}
+            />
+            <p className="campo-ayuda">Debe ser exactamente el mismo valor que captures en el panel de Meta.</p>
           </div>
         </div>
       </section>
 
       <footer className="barra-acciones">
-        <p>
-          Los campos marcados con <span className="obligatorio">*</span> son obligatorios.
-        </p>
+        <EstadoGuardado
+          error={error}
+          guardado={guardado}
+          reposo={
+            <>
+              Los campos marcados con <span className="obligatorio">*</span> son obligatorios.
+            </>
+          }
+        />
         <div className="pagina-acciones">
           <button type="submit" className="boton-guardar" disabled={enviando}>
             {enviando ? "Guardando…" : "Guardar configuración"}

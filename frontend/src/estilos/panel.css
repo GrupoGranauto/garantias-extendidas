@@ -269,6 +269,27 @@
 
 .solo-movil { display: none; }
 
+/* Nombre de la pantalla actual (portal de sucursal) */
+.topbar-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 0 6px;
+  padding-left: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--gris-900);
+  border-left: 1px solid var(--gris-200);
+  white-space: nowrap;
+}
+.topbar-titulo svg { width: 17px; height: 17px; flex: none; color: var(--gris-500); }
+.topbar-migas { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--gris-500); }
+.topbar-migas a { color: var(--gris-500); text-decoration: none; }
+.topbar-migas a:hover { color: var(--gris-900); }
+.topbar-migas strong { font-weight: 600; color: var(--gris-900); }
+
 /* ---------- Contenido ---------- */
 
 .panel-contenido { padding: 26px 26px 60px; }

@@ -2,68 +2,39 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
 import {
-  IconoCamara,
+  IconoAlerta,
+  IconoBuscar,
+  IconoChat,
   IconoCheck,
   IconoClip,
-  IconoDobleCheck,
   IconoDocumento,
-  IconoEmoji,
+  IconoFlecha,
   IconoMensaje,
-  IconoMicrofono,
   IconoReloj,
-  IconoUbicacion,
-  IconoUsuarios,
-  IconoVideollamada,
   IconoXMarca,
 } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
-import { formatoWhatsApp } from "../lib/formatoWhatsApp";
+import { nombreCampana, nombreIdioma } from "../lib/nombres";
 import { usePortal } from "./PortalProvider";
 import { useEventosChat } from "./useEventosChat";
+import {
+  VENTANA_POCA_MS,
+  TipoMensaje,
+  contenidoMensaje,
+  estadoVentana24h,
+  etiquetaFecha,
+  diasDesdeHoy,
+  formatearHora,
+  formatearRestante,
+  iconoEstadoEnvio,
+  mapaReacciones,
+  type Conversacion,
+  type Mensaje,
+  type PlantillaDisponible,
+} from "./whatsappComun";
 import { useRealtimeChat } from "./useRealtimeChat";
 import FichaOportunidad from "./FichaOportunidad";
 
-type Conversacion = {
-  id: string;
-  wa_id: string;
-  nombre_contacto: string | null;
-  ultimo_mensaje_en: string | null;
-  ultimo_mensaje_tipo: string | null;
-  ultimo_mensaje_texto: string | null;
-  ultimo_mensaje_direccion: "entrante" | "saliente" | null;
-  ultimo_mensaje_estado: string | null;
-  ultimo_mensaje_cliente_en: string | null;
-  no_leidos: number;
-  resuelto: boolean;
-  creado_en: string;
-  /** A quién corresponde en la base cargada en la web (por teléfono), si coincide. */
-  lead: {
-    nombre: string | null;
-    oportunidad_id: string | null;
-    campana: string | null;
-    etapa: string | null;
-    ejecutivo: string | null;
-    baja: boolean;
-  } | null;
-};
-
-type Mensaje = {
-  id: string;
-  wa_message_id: string | null;
-  direccion: "entrante" | "saliente";
-  tipo: string;
-  texto: string | null;
-  media_url: string | null;
-  media_mime_type: string | null;
-  media_nombre_archivo: string | null;
-  reaccion_emoji: string | null;
-  reaccion_a_wa_message_id: string | null;
-  estado: string;
-  error_detalle: string | null;
-  creado_en: string;
-};
-
-type PlantillaDisponible = { id: string; nombre: string; nombre_tecnico: string; idioma: string; preview: string };
 
 function etiquetaConversacion(c: Conversacion): string {
   // El nombre de la base cargada manda sobre el nombre del perfil de WhatsApp.
@@ -75,50 +46,10 @@ function iniciales(texto: string): string {
   return limpio ? limpio.charAt(0).toUpperCase() : "?";
 }
 
-function formatearHora(valor: string | null): string {
-  if (!valor) return "";
-  return new Date(valor).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
-}
-
-const VENTANA_24H_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Ventana de 24h de WhatsApp: solo se puede mandar texto/imagen libre dentro
- * de las 24h desde el último mensaje del CLIENTE. Pasadas, solo se reabre
- * si el cliente vuelve a escribir — no por tiempo — o se manda una plantilla.
- */
-function estadoVentana24h(ultimoMensajeClienteEn: string | null): { cerrada: boolean; restanteMs: number } {
-  if (!ultimoMensajeClienteEn) return { cerrada: true, restanteMs: 0 };
-  const restanteMs = VENTANA_24H_MS - (Date.now() - new Date(ultimoMensajeClienteEn).getTime());
-  return { cerrada: restanteMs <= 0, restanteMs };
-}
-
-function formatearRestante(ms: number): string {
-  const horas = Math.floor(ms / 3600000);
-  const minutos = Math.floor((ms % 3600000) / 60000);
-  return `${horas}h ${minutos}m`;
-}
-
-function diasDesdeHoy(fecha: Date): number {
-  const hoy = new Date();
-  const inicioHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
-  const inicioFecha = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
-  return Math.round((inicioHoy.getTime() - inicioFecha.getTime()) / 86400000);
-}
-
-function nombreDia(fecha: Date): string {
-  const texto = fecha.toLocaleDateString("es-MX", { weekday: "long" });
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
-/** Etiqueta de día para separadores del hilo: "Hoy", "Ayer", nombre del día (última semana) o fecha completa. */
-function etiquetaFecha(valor: string): string {
-  const fecha = new Date(valor);
-  const diff = diasDesdeHoy(fecha);
-  if (diff <= 0) return "Hoy";
-  if (diff === 1) return "Ayer";
-  if (diff < 7) return nombreDia(fecha);
-  return fecha.toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
+/** «Campaña 12 meses · Contactado · Ana» (en la lista va sin la palabra «Campaña» para que quepa). */
+function textoLead(lead: NonNullable<Conversacion["lead"]>, conPrefijo: boolean): string {
+  const campana = nombreCampana(lead.campana);
+  return [campana && (conPrefijo ? `Campaña ${campana}` : campana), lead.etapa, lead.ejecutivo].filter(Boolean).join(" · ");
 }
 
 /** Hora en la tarjeta de la lista: la hora si es de hoy, si no la misma etiqueta de día que el separador del hilo. */
@@ -129,150 +60,11 @@ function formatearHoraLista(valor: string | null): string {
   return etiquetaFecha(valor);
 }
 
-const ETIQUETAS_TIPO: Record<string, string> = {
-  imagen: "Foto",
-  video: "Video",
-  audio: "Audio",
-  documento: "Documento",
-  sticker: "Sticker",
-  ubicacion: "Ubicación",
-  contacto: "Contacto",
-  reaccion: "Reacción",
-  sistema: "Mensaje",
-};
-
-const ICONO_TIPO: Record<string, (props: { className?: string }) => ReactNode> = {
-  imagen: IconoCamara,
-  video: IconoVideollamada,
-  audio: IconoMicrofono,
-  documento: IconoDocumento,
-  sticker: IconoEmoji,
-  ubicacion: IconoUbicacion,
-  contacto: IconoUsuarios,
-  reaccion: IconoEmoji,
-  sistema: IconoMensaje,
-};
-
-/** Ícono + etiqueta para un tipo de mensaje que no es texto (sin emojis). */
-function TipoMensaje({ tipo }: { tipo: string | null }) {
-  if (!tipo) return null;
-  const Icono = ICONO_TIPO[tipo];
-  const etiqueta = ETIQUETAS_TIPO[tipo] ?? tipo;
-  return (
-    <span className="chat-tipo-preview">
-      {Icono && <Icono className="icono-inline" />}
-      {etiqueta}
-    </span>
-  );
-}
-
-function iconoEstadoEnvio(estado: string, errorDetalle?: string | null): ReactNode {
-  if (estado === "fallido") {
-    return (
-      <span className="chat-burbuja-error" title={errorDetalle ?? "Error al enviar"}>
-        ⚠
-      </span>
-    );
-  }
-  if (estado === "enviando") {
-    return (
-      <span className="chat-burbuja-estado" title="Enviando…">
-        <IconoReloj />
-      </span>
-    );
-  }
-  if (estado === "enviado") {
-    return (
-      <span className="chat-burbuja-estado" title="Enviado">
-        <IconoCheck />
-      </span>
-    );
-  }
-  if (estado === "entregado") {
-    return (
-      <span className="chat-burbuja-estado" title="Entregado">
-        <IconoDobleCheck />
-      </span>
-    );
-  }
-  if (estado === "leido") {
-    return (
-      <span className="chat-burbuja-estado chat-burbuja-estado-leido" title="Leído">
-        <IconoDobleCheck />
-      </span>
-    );
-  }
-  return null;
-}
-
 /** Línea de previsualización en el listado de conversaciones: texto si es texto, ícono + etiqueta si no. */
 function previewConversacion(c: Conversacion): ReactNode {
   if (!c.ultimo_mensaje_tipo) return c.wa_id;
   if (c.ultimo_mensaje_texto) return c.ultimo_mensaje_texto;
   return <TipoMensaje tipo={c.ultimo_mensaje_tipo} />;
-}
-
-/** Del listado plano de mensajes, arma un mapa wa_message_id -> emoji con la última reacción de cada uno (vacío = se quitó). */
-function mapaReacciones(mensajes: Mensaje[]): Record<string, string> {
-  const mapa: Record<string, string> = {};
-  for (const m of mensajes) {
-    if (m.tipo !== "reaccion" || !m.reaccion_a_wa_message_id) continue;
-    if (m.reaccion_emoji) mapa[m.reaccion_a_wa_message_id] = m.reaccion_emoji;
-    else delete mapa[m.reaccion_a_wa_message_id];
-  }
-  return mapa;
-}
-
-function contenidoMensaje(m: Mensaje, onMediaLoad: () => void, onAbrirImagen: (url: string) => void): ReactNode {
-  if (m.tipo === "imagen" && m.media_url) {
-    return (
-      <>
-        <img
-          src={m.media_url}
-          alt=""
-          className="chat-media-imagen"
-          onLoad={onMediaLoad}
-          onClick={() => onAbrirImagen(m.media_url!)}
-        />
-        {m.texto && <div className="chat-burbuja-texto">{formatoWhatsApp(m.texto)}</div>}
-      </>
-    );
-  }
-  if (m.tipo === "video" && m.media_url) {
-    return (
-      <>
-        <video src={m.media_url} controls className="chat-media-video" onLoadedMetadata={onMediaLoad} />
-        {m.texto && <div className="chat-burbuja-texto">{formatoWhatsApp(m.texto)}</div>}
-      </>
-    );
-  }
-  if (m.tipo === "audio" && m.media_url) {
-    return <audio src={m.media_url} controls className="chat-media-audio" onLoadedMetadata={onMediaLoad} />;
-  }
-  if (m.tipo === "sticker" && m.media_url) {
-    return (
-      <img
-        src={m.media_url}
-        alt=""
-        className="chat-media-sticker"
-        onLoad={onMediaLoad}
-        onClick={() => onAbrirImagen(m.media_url!)}
-      />
-    );
-  }
-  if (m.tipo === "documento" && m.media_url) {
-    return (
-      <a href={m.media_url} target="_blank" rel="noreferrer" className="chat-media-documento">
-        <IconoDocumento />
-        <span>{m.media_nombre_archivo ?? "Documento"}</span>
-      </a>
-    );
-  }
-  return (
-    <div className="chat-burbuja-texto">
-      {m.tipo === "texto" && m.texto ? formatoWhatsApp(m.texto) : <TipoMensaje tipo={m.tipo} />}
-    </div>
-  );
 }
 
 /** Chat de WhatsApp de la sucursal: conversaciones a la izquierda, hilo a la derecha. Tiempo real por SSE. */
@@ -310,6 +102,13 @@ export default function Chat() {
 
   const finHiloRef = useRef<HTMLDivElement>(null);
   const archivoInputRef = useRef<HTMLInputElement>(null);
+  const borradorInputRef = useRef<HTMLInputElement>(null);
+
+  /** Botón «Plantilla»: hace lo mismo que escribir "/" (abre el selector) y deja el cursor listo para filtrar. */
+  function abrirPlantillas() {
+    setBorrador("/");
+    borradorInputRef.current?.focus();
+  }
 
   function cargarConversaciones() {
     const resueltas = vista === "resueltas" ? "true" : "false";
@@ -536,46 +335,57 @@ export default function Chat() {
   });
   const totalNoLeidos = conversacionesFiltradas.reduce((suma, c) => suma + (c.no_leidos > 0 ? 1 : 0), 0);
 
+  // Texto del estado vacío de la lista según la pestaña (sin esto, «No leídos» vacío parecía un error).
+  const vacioLista =
+    vista === "no_leidos"
+      ? { titulo: "Estás al día", texto: "No hay conversaciones con mensajes sin leer." }
+      : vista === "resueltas"
+        ? { titulo: "Sin conversaciones resueltas", texto: "Las que marques como resueltas aparecerán aquí." }
+        : { titulo: "Sin conversaciones todavía", texto: "Cuando un cliente escriba por WhatsApp, aparecerá aquí." };
+
+  const PESTANAS: { clave: typeof vista; texto: string }[] = [
+    { clave: "activas", texto: "Activas" },
+    { clave: "no_leidos", texto: "No leídos" },
+    { clave: "resueltas", texto: "Resueltas" },
+  ];
+
   return (
-    <div className="chat-inbox">
+    // pt-chat-con-hilo: en pantallas chicas se muestra la lista o el hilo, no los dos.
+    <div className={`chat-inbox pt-chat${seleccionada ? " pt-chat-con-hilo" : ""}`}>
       <aside className="chat-lista">
         <header className="chat-lista-cabecera">
-          <input
-            type="text"
-            className="chat-buscador"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre o teléfono…"
-          />
-          <div className="chat-tabs">
-            <button
-              type="button"
-              className={`chat-tab${vista === "activas" ? " chat-tab-activo" : ""}`}
-              onClick={() => setVista("activas")}
-            >
-              Activas
-            </button>
-            <button
-              type="button"
-              className={`chat-tab${vista === "no_leidos" ? " chat-tab-activo" : ""}`}
-              onClick={() => setVista("no_leidos")}
-            >
-              No leídos
-            </button>
-            <button
-              type="button"
-              className={`chat-tab${vista === "resueltas" ? " chat-tab-activo" : ""}`}
-              onClick={() => setVista("resueltas")}
-            >
-              Resueltos
-            </button>
+          <label className="tabla-buscar pt-chat-buscar">
+            <IconoBuscar />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por nombre o teléfono"
+              aria-label="Buscar conversación"
+            />
+          </label>
+          <div className="chat-tabs" role="tablist" aria-label="Filtrar conversaciones">
+            {PESTANAS.map((p) => (
+              <button
+                key={p.clave}
+                type="button"
+                role="tab"
+                aria-selected={vista === p.clave}
+                className={`chat-tab${vista === p.clave ? " chat-tab-activo" : ""}`}
+                onClick={() => setVista(p.clave)}
+              >
+                {p.texto}
+              </button>
+            ))}
           </div>
         </header>
 
         {conversaciones && conversaciones.length > 0 && (
-          <div className="chat-lista-contador">
-            <span>{totalNoLeidos} no leídos</span>
-            <span>{conversacionesFiltradas.length} conversaciones</span>
+          <div className="chat-lista-contador pt-chat-contador">
+            <span>
+              {conversacionesFiltradas.length} {conversacionesFiltradas.length === 1 ? "conversación" : "conversaciones"}
+            </span>
+            {totalNoLeidos > 0 && <span className="pt-chat-contador-sin-leer">{totalNoLeidos} sin leer</span>}
           </div>
         )}
 
@@ -589,74 +399,117 @@ export default function Chat() {
 
         {conversaciones && conversaciones.length === 0 && (
           <div className="marcador">
-            <strong>Sin conversaciones todavía</strong>
-            <span>Cuando un cliente escriba por WhatsApp, aparecerá aquí.</span>
+            <strong>{vacioLista.titulo}</strong>
+            <span>{vacioLista.texto}</span>
           </div>
         )}
 
+        {conversaciones && conversaciones.length > 0 && conversacionesFiltradas.length === 0 && (
+          <p className="pt-chat-sin-resultados">Ninguna conversación coincide con «{busqueda.trim()}».</p>
+        )}
+
         <div className="chat-lista-items">
-          {conversacionesFiltradas.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`chat-item${c.id === seleccionadaId ? " chat-item-activo" : ""}`}
-              onClick={() => seleccionar(c.id)}
-            >
-              <span className="chat-item-avatar">{iniciales(etiquetaConversacion(c))}</span>
-              <span className="chat-item-datos">
-                <span className="chat-item-fila">
-                  <strong>{etiquetaConversacion(c)}</strong>
-                  <span className="chat-item-hora">{formatearHoraLista(c.ultimo_mensaje_en)}</span>
-                </span>
-                <span className="chat-item-fila">
-                  <span className="chat-item-telefono">
-                    {c.ultimo_mensaje_direccion === "saliente" &&
-                      c.ultimo_mensaje_estado &&
-                      iconoEstadoEnvio(c.ultimo_mensaje_estado)}
-                    {previewConversacion(c)}
+          {conversacionesFiltradas.map((c) => {
+            const lineaLead = c.lead ? textoLead(c.lead, false) : "";
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className={`chat-item${c.id === seleccionadaId ? " chat-item-activo" : ""}${c.no_leidos > 0 ? " pt-chat-item-sin-leer" : ""}`}
+                aria-current={c.id === seleccionadaId ? "true" : undefined}
+                onClick={() => seleccionar(c.id)}
+              >
+                <span className="chat-item-avatar">{iniciales(etiquetaConversacion(c))}</span>
+                <span className="chat-item-datos">
+                  <span className="chat-item-fila">
+                    <strong>{etiquetaConversacion(c)}</strong>
+                    <span className="chat-item-hora">{formatearHoraLista(c.ultimo_mensaje_en)}</span>
                   </span>
-                  {c.no_leidos > 0 && <span className="chat-item-badge">{c.no_leidos}</span>}
+                  <span className="chat-item-fila">
+                    <span className="chat-item-telefono">
+                      {c.ultimo_mensaje_direccion === "saliente" &&
+                        c.ultimo_mensaje_estado &&
+                        iconoEstadoEnvio(c.ultimo_mensaje_estado)}
+                      {previewConversacion(c)}
+                    </span>
+                    {c.no_leidos > 0 && (
+                      <span className="chat-item-badge" aria-label={`${c.no_leidos} sin leer`}>
+                        {c.no_leidos}
+                      </span>
+                    )}
+                  </span>
+                  {c.lead && (lineaLead || c.lead.baja) && (
+                    <span className="pt-chat-item-lead" title={textoLead(c.lead, true)}>
+                      {c.lead.baja && <span className="pt-chat-chip pt-chat-chip-baja">En baja</span>}
+                      {lineaLead && <span className="pt-chat-item-lead-texto">{lineaLead}</span>}
+                    </span>
+                  )}
                 </span>
-              </span>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       </aside>
 
       <section className="chat-hilo-panel">
         {!seleccionada ? (
-          <div className="chat-hilo-vacio">
-            <p>Selecciona una conversación para ver los mensajes.</p>
+          <div className="chat-hilo-vacio pt-chat-vacio">
+            <IconoChat className="pt-chat-vacio-icono" />
+            <strong>Elige una conversación</strong>
+            <span>Aquí verás los mensajes y podrás responder.</span>
           </div>
         ) : (
           <>
-            <header className="chat-hilo-cabecera">
+            <header className="chat-hilo-cabecera pt-chat-cabecera">
+              {/* Solo se ve en pantallas chicas, donde el hilo tapa la lista. */}
+              <button
+                type="button"
+                className="pt-chat-volver"
+                onClick={() => setSeleccionadaId(null)}
+                aria-label="Volver a las conversaciones"
+              >
+                <IconoFlecha />
+                <span>Volver</span>
+              </button>
               <span className="chat-item-avatar">{iniciales(etiquetaConversacion(seleccionada))}</span>
               <div className="chat-hilo-cabecera-datos">
                 <strong>{etiquetaConversacion(seleccionada)}</strong>
                 <p>{seleccionada.wa_id}</p>
                 {seleccionada.lead ? (
-                  <p className="chat-lead">
-                    {[seleccionada.lead.campana && `Campaña ${seleccionada.lead.campana}`, seleccionada.lead.etapa, seleccionada.lead.ejecutivo].filter(Boolean).join(" · ")}
-                    {seleccionada.lead.baja ? " · En baja" : ""}
+                  <p className="chat-lead pt-chat-lead">
+                    {seleccionada.lead.baja && <span className="pt-chat-chip pt-chat-chip-baja">En baja</span>}
+                    <span>{textoLead(seleccionada.lead, true)}</span>
                   </p>
                 ) : (
-                  <p className="chat-lead chat-lead-sin">No coincide con la base cargada</p>
+                  <p className="chat-lead chat-lead-sin pt-chat-lead">Este número no está en la cartera.</p>
                 )}
               </div>
-              {seleccionada.lead?.oportunidad_id && (
-                <button type="button" className="boton-secundario-claro" onClick={() => setFichaId(seleccionada.lead!.oportunidad_id)}>
-                  Ver ficha
+              <div className="pt-chat-cabecera-acciones">
+                {!ventana.cerrada && (
+                  <span
+                    className={`pt-chat-ventana${ventana.restanteMs < VENTANA_POCA_MS ? " pt-chat-ventana-poca" : ""}`}
+                    title="Hasta 24 h después del último mensaje del cliente puedes mandarle texto e imágenes."
+                  >
+                    <IconoReloj />
+                    Puedes escribirle libremente por {formatearRestante(ventana.restanteMs)}
+                  </span>
+                )}
+                {seleccionada.lead?.oportunidad_id && (
+                  <button
+                    type="button"
+                    className="boton-secundario-claro pt-chat-accion"
+                    onClick={() => setFichaId(seleccionada.lead!.oportunidad_id)}
+                  >
+                    <IconoDocumento />
+                    Ver ficha
+                  </button>
+                )}
+                <button type="button" className="boton-tenue pt-chat-accion" onClick={alternarResuelto} disabled={resolviendo}>
+                  {!resolviendo && vista !== "resueltas" && <IconoCheck />}
+                  {resolviendo ? "Guardando…" : vista === "resueltas" ? "Reabrir" : "Marcar como resuelta"}
                 </button>
-              )}
-              <button type="button" className="boton-tenue" onClick={alternarResuelto} disabled={resolviendo}>
-                {resolviendo ? "Guardando…" : vista === "resueltas" ? "Reabrir" : "Resolver"}
-              </button>
+              </div>
             </header>
-
-            {!ventana.cerrada && (
-              <div className="chat-ventana-24h">Ventana de atención activa ({formatearRestante(ventana.restanteMs)} restantes)</div>
-            )}
 
             {errorHilo && (
               <div className="aviso-formulario">
@@ -708,16 +561,37 @@ export default function Chat() {
 
             <form className="chat-composer" onSubmit={onSubmit}>
               {ventana.cerrada && (
-                <div className="chat-ventana-cerrada">
-                  <strong>Ventana de 24h cerrada.</strong>
-                  <span>
-                    {etiquetaConversacion(seleccionada)} debe escribirte de nuevo para reabrirla — no se reabre por
-                    tiempo. Mientras tanto solo puedes mandar una plantilla aprobada: escribe "/" para elegir una.
-                  </span>
+                <div className="chat-ventana-cerrada pt-chat-ventana-cerrada">
+                  <IconoAlerta className="pt-chat-ventana-cerrada-icono" />
+                  <div className="pt-chat-ventana-cerrada-texto">
+                    <strong>
+                      {seleccionada.ultimo_mensaje_cliente_en
+                        ? "Pasaron más de 24 h desde el último mensaje del cliente."
+                        : "El cliente todavía no te ha escrito."}
+                    </strong>
+                    <span>
+                      Solo puedes mandar una plantilla aprobada. Podrás escribir libremente cuando{" "}
+                      {etiquetaConversacion(seleccionada)} te vuelva a escribir.
+                    </span>
+                  </div>
+                  {/* Con el selector ya abierto, el botón sobra (y así no hay dos botones principales). */}
+                  {!mostrarPickerPlantillas && (
+                    <button type="button" className="boton-guardar pt-chat-ventana-cerrada-boton" onClick={abrirPlantillas}>
+                      <IconoMensaje />
+                      Elegir plantilla
+                    </button>
+                  )}
                 </div>
               )}
               {mostrarPickerPlantillas && (
                 <div className="chat-plantillas-picker">
+                  <div className="pt-chat-picker-cabecera">
+                    <strong>Plantillas aprobadas</strong>
+                    <span>
+                      Se envía a {etiquetaConversacion(seleccionada)} en cuanto das clic. Escribe después de «/» para
+                      filtrar.
+                    </span>
+                  </div>
                   {plantillas === null && <div className="chat-plantillas-picker-vacio">Cargando plantillas…</div>}
                   {plantillas !== null && plantillasFiltradas.length === 0 && (
                     <div className="chat-plantillas-picker-vacio">Sin plantillas listas para enviar así.</div>
@@ -732,7 +606,7 @@ export default function Chat() {
                     >
                       <span className="chat-plantillas-picker-item-cabecera">
                         <strong>{p.nombre}</strong>
-                        <span>{p.idioma}</span>
+                        <span>{nombreIdioma(p.idioma)}</span>
                       </span>
                       {p.preview && <span className="chat-plantillas-picker-item-preview">{p.preview}</span>}
                     </button>
@@ -768,17 +642,31 @@ export default function Chat() {
                   className="chat-adjunto-boton"
                   onClick={() => archivoInputRef.current?.click()}
                   disabled={ventana.cerrada}
-                  title="Adjuntar imagen"
+                  title={ventana.cerrada ? "Con la ventana de 24 h cerrada no se pueden mandar imágenes" : "Adjuntar imagen"}
+                  aria-label="Adjuntar imagen"
                 >
                   <IconoClip />
                 </button>
+                <button
+                  type="button"
+                  className="boton-tenue pt-chat-boton-plantilla"
+                  onClick={abrirPlantillas}
+                  title="Mandar una plantilla aprobada (también puedes escribir «/»)"
+                  aria-label="Plantilla"
+                >
+                  <IconoMensaje />
+                  <span className="pt-chat-boton-plantilla-texto">Plantilla</span>
+                </button>
                 <input
+                  ref={borradorInputRef}
                   type="text"
+                  className="pt-chat-borrador"
                   value={borrador}
                   onChange={(e) => setBorrador(e.target.value)}
+                  aria-label="Mensaje"
                   placeholder={
                     ventana.cerrada
-                      ? 'Ventana cerrada — escribe "/" para mandar una plantilla…'
+                      ? "Solo plantillas: usa el botón Plantilla o escribe «/»"
                       : imagenAdjunta
                         ? "Escribe un pie de foto (opcional)…"
                         : "Escribe un mensaje…"
@@ -786,7 +674,7 @@ export default function Chat() {
                 />
                 <button
                   type="submit"
-                  className="boton-guardar"
+                  className="boton-guardar pt-chat-enviar"
                   disabled={(!borrador.trim() && !imagenAdjunta) || (ventana.cerrada && !mostrarPickerPlantillas)}
                 >
                   Enviar

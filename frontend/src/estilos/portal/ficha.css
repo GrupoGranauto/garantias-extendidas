@@ -1,0 +1,220 @@
+/* Ficha del lead, como la tarjeta de un lead en un CRM: a la izquierda quién es y sus datos por
+   pestañas; a la derecha lo que falta, lo que pasó y, al pie, registrar la llamada o una nota.
+   Todo cuelga de .ficha.fx: la ficha se abre encima de varias pantallas y no debe tocarlas. */
+
+.ficha.fx { width: min(1120px, 100%); }
+
+/* ---------- Cabecera: nombre, etiquetas y contacto ---------- */
+.fx .fx-cab { align-items: flex-start; gap: 16px; padding: 16px 20px 14px; }
+.fx .fx-cab-datos { display: grid; gap: 8px; min-width: 0; }
+.fx .fx-cab h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; color: var(--gris-900); }
+.fx .fx-cab-etiquetas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fx .fx-etiqueta { padding: 2px 8px; font-size: 12px; font-weight: 500; line-height: 18px; color: var(--gris-700); background: var(--gris-100); border-radius: 6px; }
+.fx .fx-etiqueta-fuerte { color: var(--gris-900); background: var(--marca-suave); box-shadow: inset 0 0 0 1px var(--marca-borde); }
+.fx .fx-cab-ejecutivo { font-size: 12.5px; color: var(--gris-500); }
+.fx .fx-contacto { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; color: var(--gris-600); }
+.fx .fx-tel { display: inline-flex; align-items: center; gap: 8px; }
+.fx .fx-tel a { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--gris-900); text-decoration: none; font-variant-numeric: tabular-nums; }
+.fx .fx-tel a svg { width: 15px; height: 15px; color: var(--marca); }
+.fx .fx-tel a:hover { color: var(--marca); }
+.fx .fx-tel .boton-tenue { height: 24px; padding: 0 8px; font-size: 11.5px; }
+.fx .fx-vin { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 0.02em; color: var(--gris-500); }
+.fx .fx-sin-dato { color: var(--gris-500); font-style: italic; }
+
+.fx .fx-aviso { padding: 10px 20px 0; }
+
+/* ---------- Cuerpo en dos columnas que se desplazan por separado ---------- */
+.fx .fx-cuerpo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.fx .fx-izq { min-height: 0; overflow-y: auto; padding: 12px 20px 28px; border-right: 1px solid var(--gris-200); }
+.fx .fx-der { min-height: 0; display: flex; flex-direction: column; background: var(--gris-50); }
+.fx .fx-feed { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 16px; }
+
+.fx .ficha-sec h3,
+.fx .fx-titulo { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gris-500); }
+
+/* Resultado BDC: el «estado» del lead, arriba como en el embudo de un CRM */
+.fx .fx-resultado { display: grid; gap: 6px; padding: 6px 0 14px; border-bottom: 1px solid var(--gris-100); }
+.fx .fx-resultado .ficha-resultado-punto { width: 10px; height: 10px; }
+
+/* Pestañas (izquierda y pie) */
+.fx .fx-pestanas,
+.fx .fx-pie-pestanas { display: flex; flex-wrap: wrap; gap: 0 18px; box-shadow: inset 0 -1px 0 var(--gris-200); }
+.fx .fx-pestanas { margin: 6px 0 4px; }
+.fx .fx-pie-pestanas { margin: 0 0 12px; }
+.fx .fx-pestana {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 11px 0 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gris-500);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.fx .fx-pestana:hover { color: var(--gris-900); }
+.fx .fx-pestana:focus-visible { outline-offset: -2px; }
+.fx .fx-pestana-activa { font-weight: 600; color: var(--gris-900); border-bottom-color: var(--marca); }
+.fx .fx-pestana-n { padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--gris-600); background: var(--gris-100); border-radius: 999px; }
+.fx .fx-panel[hidden],
+.fx .fx-pie-panel[hidden] { display: none; }
+.fx .fx-panel > .ficha-sec:first-child { padding-top: 10px; }
+
+/* ---------- Derecha: pendientes e historial ---------- */
+.fx .fx-feed .ficha-sec:not(.ficha-clasificar) { border-bottom: 0; }
+.fx .ficha-clasificar { margin: 12px 0 0; padding: 12px 14px; background: var(--aviso-suave); border: 1px solid var(--aviso-borde); border-radius: 10px; }
+.fx .ficha-clasificar h3 { color: var(--aviso); }
+.fx .ficha-tarea { padding: 10px 12px; background: #fff; border-color: var(--gris-200); border-radius: 10px; }
+.fx .ficha-tarea strong { color: var(--gris-900); }
+.fx .ficha-tarea small { color: var(--gris-500); }
+
+/* Línea del tiempo: cada evento en su tarjeta, colgando de una línea */
+.fx .fx-historial .ficha-linea { position: relative; gap: 8px; padding-left: 18px; }
+.fx .fx-historial .ficha-linea::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 4px; width: 1px; background: var(--gris-200); }
+.fx .fx-historial .ficha-evento { position: relative; padding: 10px 12px; background: #fff; border: 1px solid var(--gris-200); border-radius: 10px; }
+.fx .fx-historial .ficha-evento-punto { position: absolute; top: 14px; left: -18px; margin: 0; box-shadow: 0 0 0 3px var(--gris-50); }
+.fx .fx-historial .ficha-evento strong { font-size: 13px; color: var(--gris-900); }
+.fx .fx-historial .ficha-evento p { color: var(--gris-700); overflow-wrap: anywhere; }
+.fx .fx-historial .ficha-evento small { display: block; margin-top: 3px; font-size: 12px; color: var(--gris-500); }
+/* El cambio de estado va en gris oscuro: con una marca roja el punto parecía una alerta */
+.fx .fx-historial .ficha-evento-etapa .ficha-evento-punto { background: var(--gris-700); }
+
+/* ---------- Pie: registrar llamada o nota ---------- */
+.fx .fx-pie {
+  flex: none;
+  max-height: 58%;
+  overflow-y: auto;
+  padding: 0 18px 14px;
+  background: #fff;
+  border-top: 1px solid var(--gris-200);
+  box-shadow: 0 -8px 18px -14px rgba(16, 24, 40, 0.25);
+}
+.fx .fx-pie-panel { display: grid; gap: 8px; }
+.fx .fx-pie-envio { display: flex; gap: 8px; }
+.fx .fx-pie-envio .auto-input { flex: 1; min-width: 0; }
+.fx .fx-pie-envio .boton-guardar { flex: none; }
+.fx .fx-pie-acciones { display: flex; justify-content: flex-end; }
+.fx .fx-ayuda-mas summary { width: max-content; font-size: 12px; color: var(--gris-600); cursor: pointer; }
+.fx .fx-ayuda-mas summary:hover { color: var(--gris-900); }
+.fx .fx-ayuda-mas .ficha-ayuda { margin-top: 6px; line-height: 1.5; }
+
+/* ---------- WhatsApp dentro de la ficha: la misma conversación que en Chat ---------- */
+/* Con WhatsApp elegido, el hilo ocupa el lugar del historial y llena la columna; abajo solo queda la caja. */
+.fx .fx-feed-whatsapp { display: flex; flex-direction: column; overflow: hidden; padding: 12px 20px; }
+.fx .fx-feed-whatsapp .ficha-clasificar { flex: none; margin: 0 0 10px; }
+.fx .fx-feed-chat:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fx .fx-feed-chat .fx-wa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fx .fx-feed-chat .fx-wa-hilo { flex: 1; min-height: 0; max-height: none; }
+/* El mismo fondo que la pantalla de Chat (imagen con un velo claro para que se lean las burbujas) */
+.fx .fx-wa-hilo {
+  background-color: var(--gris-100);
+  background-image: linear-gradient(rgba(249, 250, 251, 0.72), rgba(249, 250, 251, 0.72)), url("/fondo-chat.png");
+  background-repeat: repeat;
+  background-size: 1100px auto;
+  background-attachment: local;
+}
+.fx .fx-wa { display: grid; gap: 8px; }
+.fx .fx-wa-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fx .fx-wa-pastilla { display: inline-flex; align-items: center; gap: 6px; color: var(--info); background: var(--info-suave); }
+.fx .fx-wa-pastilla svg { width: 13px; height: 13px; flex: none; }
+.fx .fx-wa-pastilla-poca { color: var(--aviso); background: var(--aviso-suave); }
+.fx .fx-wa-pastilla-cerrada { color: var(--aviso); background: var(--aviso-suave); }
+.fx .fx-wa-pastilla-baja { color: var(--peligro); background: var(--peligro-suave); }
+.fx .fx-wa-hilo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 140px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--gris-200);
+  border-radius: 10px;
+}
+.fx .fx-wa-hilo .chat-burbuja { max-width: 82%; }
+.fx .fx-wa-hilo .chat-media-imagen,
+.fx .fx-wa-hilo .chat-media-video { max-width: 220px; cursor: pointer; }
+.fx .fx-wa-plantillas {
+  display: grid;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--gris-200);
+  border-radius: 10px;
+}
+.fx .fx-wa-plantillas-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 6px 6px; border-bottom: 1px solid var(--gris-100); }
+.fx .fx-wa-plantillas-cab strong { font-size: 12.5px; color: var(--gris-900); }
+.fx .fx-wa-plantillas-cab span { font-size: 12px; color: var(--gris-500); }
+.fx .fx-wa-plantilla {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.fx .fx-wa-plantilla:hover:not(:disabled) { background: var(--gris-50); }
+.fx .fx-wa-plantilla:disabled { cursor: default; opacity: 0.6; }
+.fx .fx-wa-plantilla strong { font-size: 13px; color: var(--gris-900); }
+.fx .fx-wa-plantilla span { display: -webkit-box; overflow: hidden; font-size: 12px; color: var(--gris-600); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fx .fx-wa-plantilla small { font-size: 11px; color: var(--gris-500); }
+/* La caja de abajo: igual que la de Nota, con «Plantilla» a la izquierda y «Enviar» a la derecha */
+.fx .fx-wa-composer { display: grid; gap: 8px; }
+.fx .fx-wa-composer textarea { width: 100%; resize: vertical; }
+.fx .fx-wa-composer-acciones { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.fx .fx-wa-composer-acciones > :first-child { margin-right: auto; }
+.fx .fx-wa-composer-acciones:has(> :only-child) > :first-child { margin-right: 0; }
+.fx .fx-wa-composer-pista { font-size: 11.5px; color: var(--gris-500); }
+.fx .fx-wa-composer svg { width: 14px; height: 14px; }
+.fx .fx-pie .fx-wa-plantillas { margin-bottom: 8px; }
+.fx .fx-wa-vacio { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; background: var(--gris-50); border: 1px solid var(--gris-200); border-radius: 10px; }
+.fx .fx-wa-vacio-texto { flex: 1; min-width: 200px; }
+.fx .fx-wa-vacio-texto strong { display: block; font-size: 13px; color: var(--gris-900); }
+.fx .fx-wa-vacio-texto p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--gris-600); }
+.fx .fx-wa-vacio-icono { display: grid; place-items: center; width: 36px; height: 36px; flex: none; color: var(--gris-600); background: #fff; border: 1px solid var(--gris-200); border-radius: 50%; }
+.fx .fx-wa-vacio-icono svg { width: 18px; height: 18px; }
+.fx .fx-wa-vacio .boton-guardar svg { width: 14px; height: 14px; }
+.fx .fx-wa-error { display: grid; gap: 8px; justify-items: start; }
+
+/* El modal para mandar la primera plantilla se abre desde la ficha: su pie con «Enviar» queda fijo, como en Base de datos */
+.fx .masivo-modal { padding-bottom: 0; }
+.fx .masivo-pie { position: sticky; bottom: 0; z-index: 1; align-items: center; margin: 20px -24px 0; padding: 12px 24px; background: #fff; border-top: 1px solid var(--gris-200); }
+.fx .masivo-pie-resumen { margin-right: auto; font-size: 13px; color: var(--gris-600); font-variant-numeric: tabular-nums; }
+
+/* Contador de llamadas: el número en gris (el rojo de la marca se leía como alerta) */
+.fx .ficha-llamadas { padding: 10px 12px; }
+.fx .ficha-llamadas-num { min-width: 36px; font-size: 26px; font-weight: 600; color: var(--gris-900); }
+.fx .ficha-llamadas-punto-lleno { background: var(--gris-700); }
+
+/* ---------- Pantallas angostas: una sola columna que se desplaza completa ---------- */
+@media (max-width: 900px) {
+  .fx .fx-feed-historial:not([hidden]) { display: contents; }
+  .fx .fx-feed-chat:not([hidden]) { order: 1; padding: 12px 16px; }
+  .fx .fx-feed-chat .fx-wa-hilo { min-height: 260px; max-height: 60vh; }
+  .fx .fx-cuerpo { display: flex; flex-direction: column; overflow-y: auto; }
+  .fx .fx-der,
+  .fx .fx-feed { display: contents; }
+  .fx .fx-izq { flex: none; overflow: visible; border-right: 0; border-bottom: 1px solid var(--gris-200); }
+  .fx .ficha-clasificar { order: -2; margin: 12px 16px 0; }
+  .fx .fx-pendientes { order: -1; padding: 12px 16px 0; }
+  .fx .fx-historial { order: 1; padding: 12px 16px; background: var(--gris-50); }
+  .fx .fx-pie { order: 2; position: sticky; bottom: 0; max-height: 50dvh; }
+}

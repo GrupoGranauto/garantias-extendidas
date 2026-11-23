@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import { IconoCheck, IconoLlamada, IconoReloj } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
+import { nombreCampana } from "../lib/nombres";
 import { supabase } from "../lib/supabase";
 import FichaOportunidad from "./FichaOportunidad";
 import { usePortal } from "./PortalProvider";
@@ -29,11 +31,35 @@ type Tarea = {
 
 type Filtro = "pendiente" | "hecha";
 
-function vencimiento(valor: string | null): { texto: string; vencida: boolean } | null {
+/** Grupos de la bandeja de pendientes, en el orden en que se atienden. */
+type Grupo = "vencidas" | "hoy" | "proximas" | "sin_fecha";
+const GRUPOS: { clave: Grupo; titulo: string }[] = [
+  { clave: "vencidas", titulo: "Vencidas" },
+  { clave: "hoy", titulo: "Vencen hoy" },
+  { clave: "proximas", titulo: "Próximas" },
+  { clave: "sin_fecha", titulo: "Sin fecha" },
+];
+
+const fechaValida = (valor: string | null) => {
   if (!valor) return null;
   const d = new Date(valor);
-  if (Number.isNaN(d.getTime())) return null;
-  return { texto: d.toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), vencida: d.getTime() < Date.now() };
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const mismoDia = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const dia = (d: Date) => d.toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+const hora = (d: Date) => d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+
+/** En qué grupo cae la tarea y cómo se dice su vencimiento («Vencida · 17 oct», «Vence hoy · 6:58 p.m.»). */
+function vencimiento(valor: string | null, ahora: Date): { grupo: Grupo; texto: string; completo: string } {
+  const d = fechaValida(valor);
+  if (!d) return { grupo: "sin_fecha", texto: "", completo: "Sin fecha de vencimiento" };
+  const completo = `${dia(d)}, ${hora(d)}`;
+  const hoy = mismoDia(d, ahora);
+  if (d.getTime() < ahora.getTime()) return { grupo: "vencidas", texto: `Vencida · ${hoy ? hora(d) : dia(d)}`, completo: `Venció: ${completo}` };
+  if (hoy) return { grupo: "hoy", texto: `Vence hoy · ${hora(d)}`, completo: `Vence: ${completo}` };
+  const manana = new Date(ahora);
+  manana.setDate(manana.getDate() + 1);
+  return { grupo: "proximas", texto: mismoDia(d, manana) ? `Mañana · ${hora(d)}` : dia(d), completo: `Vence: ${completo}` };
 }
 
 /**
@@ -105,7 +131,7 @@ export default function Tareas() {
     if (tipo === "opcion") {
       const opciones = Array.isArray(t.config.opciones) ? (t.config.opciones as string[]) : [];
       return (
-        <select className="tarea-input" value={valor} onChange={(e) => poner(e.target.value)}>
+        <select className="pt-tareas-respuesta" aria-label="Respuesta del cliente" value={valor} onChange={(e) => poner(e.target.value)}>
           <option value="">Elige una opción</option>
           {opciones.map((o) => (
             <option key={o} value={o}>
@@ -117,7 +143,7 @@ export default function Tareas() {
     }
     if (tipo === "si_no") {
       return (
-        <select className="tarea-input" value={valor} onChange={(e) => poner(e.target.value)}>
+        <select className="pt-tareas-respuesta" aria-label="Respuesta del cliente" value={valor} onChange={(e) => poner(e.target.value)}>
           <option value="">Elige</option>
           <option value="Sí">Sí</option>
           <option value="No">No</option>
@@ -126,13 +152,22 @@ export default function Tareas() {
     }
     if (tipo === "fecha") {
       return (
-        <input type="date" className="tarea-input" min="2000-01-01" max={new Date().toISOString().slice(0, 10)} value={valor} onChange={(e) => poner(e.target.value)} />
+        <input
+          type="date"
+          className="pt-tareas-respuesta"
+          aria-label="Respuesta del cliente"
+          min="2000-01-01"
+          max={new Date().toISOString().slice(0, 10)}
+          value={valor}
+          onChange={(e) => poner(e.target.value)}
+        />
       );
     }
     return (
       <input
         type={tipo === "numero" ? "number" : "text"}
-        className="tarea-input"
+        className="pt-tareas-respuesta"
+        aria-label="Respuesta del cliente"
         placeholder="Respuesta del cliente"
         value={valor}
         onChange={(e) => poner(e.target.value)}
@@ -140,19 +175,142 @@ export default function Tareas() {
     );
   }
 
+  const ahora = new Date();
+  // Con el filtro puesto (o si el ejecutivo solo ve las suyas) el nombre se repetiría en cada fila.
+  const mostrarEjecutivo = !ejecutivo && ejecutivos.length > 0;
+
+  function fila(t: Tarea) {
+    const v = vencimiento(t.vence_en, ahora);
+    const esPregunta = t.tipo === "pregunta";
+    // La pastilla solo distingue los tipos especiales; la tarea común no la lleva.
+    const tipo = esPregunta ? "Pregunta" : t.config.llamada === true ? "Llamada" : t.config.contrato === true ? "Contrato" : null;
+    const meta = [t.telefono_principal, t.etapa_embudo, nombreCampana(t.campana), t.agencia, mostrarEjecutivo ? t.asignado_a : null].filter(Boolean).join(" · ");
+    const completada = fechaValida(t.completada_en);
+    const abrir = () => setFichaId(t.oportunidad_id);
+
+    return (
+      <li key={t.id} className="pt-tareas-fila">
+        <div
+          className="pt-tareas-principal"
+          role="button"
+          tabIndex={0}
+          title="Abrir la ficha del cliente"
+          onClick={abrir}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              abrir();
+            }
+          }}
+        >
+          <span className="pt-tareas-linea">
+            <strong className="pt-tareas-cliente">{t.cliente ?? "Sin nombre"}</strong>
+            {tipo && <span className="pt-tareas-tipo">{tipo}</span>}
+          </span>
+          <span className="pt-tareas-que">
+            <span className="pt-tareas-que-titulo">{t.titulo}</span>
+            {t.descripcion ? ` · ${t.descripcion}` : ""}
+          </span>
+          {(meta || t.vin) && (
+            <span className="pt-tareas-meta">
+              {meta}
+              {meta && t.vin ? " · " : ""}
+              {t.vin && <span className="pt-tareas-vin">{t.vin}</span>}
+            </span>
+          )}
+          {filtro === "hecha" && t.respuesta && <span className="pt-tareas-nota">Respuesta: {t.respuesta}</span>}
+          {filtro === "hecha" && t.cierre_automatico === "contacto" && <span className="pt-tareas-nota">Se cerró sola al registrar una llamada o un WhatsApp.</span>}
+        </div>
+
+        <div className="pt-tareas-cuando">
+          {filtro === "pendiente" && v.texto && (
+            <span
+              className={`pt-tareas-vence${v.grupo === "vencidas" ? " pt-tareas-vence-tarde" : v.grupo === "hoy" ? " pt-tareas-vence-hoy" : ""}`}
+              title={v.completo}
+            >
+              {(v.grupo === "vencidas" || v.grupo === "hoy") && <IconoReloj />}
+              {v.texto}
+            </span>
+          )}
+          {filtro === "hecha" && completada && (
+            <span className="pt-tareas-hecha-el" title={v.completo}>
+              <IconoCheck />
+              Hecha · {dia(completada)}, {hora(completada)}
+            </span>
+          )}
+        </div>
+
+        <div className="pt-tareas-acciones">
+          {filtro === "pendiente" && (
+            <>
+              {t.config.llamada === true && t.telefono_principal && (
+                <a className="boton-secundario-claro pt-tareas-boton" href={`tel:${t.telefono_principal.replace(/[^\d+]/g, "")}`}>
+                  <IconoLlamada />
+                  Llamar
+                </a>
+              )}
+              {esPregunta && entradaRespuesta(t)}
+              <button type="button" className="boton-secundario-claro pt-tareas-boton pt-tareas-hecha" disabled={enviando === t.id} onClick={() => accion(t, "completar")}>
+                <IconoCheck />
+                {esPregunta ? "Registrar" : "Hecha"}
+              </button>
+              <button
+                type="button"
+                className="boton-tenue pt-tareas-descartar"
+                title="Quita la tarea de pendientes sin marcarla como hecha. El lead no cambia."
+                disabled={enviando === t.id}
+                onClick={() => accion(t, "cancelar")}
+              >
+                Descartar
+              </button>
+            </>
+          )}
+        </div>
+
+        {errorTarea?.id === t.id && (
+          <div className="pt-tareas-error">
+            <Alerta tipo="error">{errorTarea.texto}</Alerta>
+          </div>
+        )}
+      </li>
+    );
+  }
+
+  // Pendientes se agrupan por urgencia; dentro de cada grupo se respeta el orden del servidor. Hechas va en una sola lista.
+  const grupos =
+    filtro === "pendiente" && tareas
+      ? GRUPOS.map((g) => ({ ...g, tareas: tareas.filter((t) => vencimiento(t.vence_en, ahora).grupo === g.clave) })).filter((g) => g.tareas.length > 0)
+      : [];
+
   return (
-    <div className="pagina-formulario">
-      <div className="pf-barra">
-        <div className="vista-selector" role="group" aria-label="Estado">
-          <button type="button" className={`vista-opcion${filtro === "pendiente" ? " vista-opcion-activa" : ""}`} onClick={() => setFiltro("pendiente")}>
-            Pendientes{pendientes > 0 ? ` (${pendientes})` : ""}
+    <div className="pagina-formulario pt-tareas">
+      <p className="pt-tareas-intro">
+        Se crean solas cuando un lead entra a un estado con automatizaciones. Se cierran al registrar una llamada o un WhatsApp, al vender o perder el lead, o
+        con la baja.
+      </p>
+
+      <div className="pt-tareas-barra">
+        <div className="vista-selector pt-tareas-vista" role="group" aria-label="Estado de las tareas">
+          <button
+            type="button"
+            className={`vista-opcion pt-tareas-segmento${filtro === "pendiente" ? " vista-opcion-activa" : ""}`}
+            aria-pressed={filtro === "pendiente"}
+            onClick={() => setFiltro("pendiente")}
+          >
+            Pendientes
+            {pendientes > 0 && <span className="pt-tareas-cuenta">{pendientes}</span>}
           </button>
-          <button type="button" className={`vista-opcion${filtro === "hecha" ? " vista-opcion-activa" : ""}`} onClick={() => setFiltro("hecha")}>
+          <button
+            type="button"
+            className={`vista-opcion pt-tareas-segmento${filtro === "hecha" ? " vista-opcion-activa" : ""}`}
+            aria-pressed={filtro === "hecha"}
+            onClick={() => setFiltro("hecha")}
+          >
             Hechas
           </button>
         </div>
         {ejecutivos.length > 0 && (
-          <select className="tarea-input tareas-filtro" aria-label="Ejecutivo" value={ejecutivo} onChange={(e) => setEjecutivo(e.target.value)}>
+          <select className="pt-tareas-ejecutivo" aria-label="Ejecutivo" value={ejecutivo} onChange={(e) => setEjecutivo(e.target.value)}>
             <option value="">Todos los ejecutivos</option>
             {ejecutivos.map((e) => (
               <option key={e} value={e}>
@@ -173,65 +331,27 @@ export default function Tareas() {
         </div>
       )}
 
-      <div className="tareas-lista">
-        {tareas?.map((t) => {
-          const v = vencimiento(t.vence_en);
-          const esPregunta = t.tipo === "pregunta";
-          return (
-            <article key={t.id} className="tarea">
-              <div
-                className="tarea-cuerpo tarea-abrir"
-                role="button"
-                tabIndex={0}
-                title="Abrir la ficha del cliente"
-                onClick={() => setFichaId(t.oportunidad_id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setFichaId(t.oportunidad_id);
-                  }
-                }}
-              >
-                <span className="tarea-tipo">{esPregunta ? "Pregunta" : t.config.llamada === true ? "Llamada" : t.config.contrato === true ? "Contrato" : "Tarea"}</span>
-                <strong className="tarea-titulo">{t.titulo}</strong>
-                {t.descripcion && <p className="tarea-desc">{t.descripcion}</p>}
-                <p className="tarea-meta">
-                  {t.cliente ?? "Sin nombre"}
-                  {t.telefono_principal ? ` · ${t.telefono_principal}` : ""}
-                  {t.etapa_embudo ? ` · ${t.etapa_embudo}` : ""}
-                  {t.asignado_a ? ` · ${t.asignado_a}` : ""}
-                </p>
-                {(t.vin || t.campana || t.agencia) && <p className="tarea-meta">{[t.vin, t.campana, t.agencia].filter(Boolean).join(" · ")}</p>}
-                {t.config.llamada === true && t.telefono_principal && filtro === "pendiente" && (
-                  <a className="boton-secundario-claro tarea-llamar" href={`tel:${t.telefono_principal.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()}>
-                    Llamar
-                  </a>
-                )}
-                {filtro === "hecha" && t.respuesta && <p className="tarea-respuesta">Respuesta: {t.respuesta}</p>}
-                {filtro === "hecha" && t.cierre_automatico === "contacto" && <p className="tarea-respuesta">Se cerró sola al registrar una llamada o un WhatsApp.</p>}
-                {errorTarea?.id === t.id && <Alerta tipo="error">{errorTarea.texto}</Alerta>}
-              </div>
+      {filtro === "pendiente" && tareas && pendientes > tareas.length && (
+        <p className="pt-tareas-aviso">
+          Se muestran las primeras {tareas.length} de {pendientes} pendientes.
+        </p>
+      )}
 
-              <div className="tarea-lado">
-                {v && <span className={`tarea-vence${v.vencida && filtro === "pendiente" ? " tarea-vence-tarde" : ""}`}>{v.texto}</span>}
-                {filtro === "pendiente" && (
-                  <>
-                    {esPregunta && entradaRespuesta(t)}
-                    <div className="tarea-acciones">
-                      <button type="button" className="boton-guardar" disabled={enviando === t.id} onClick={() => accion(t, "completar")}>
-                        {esPregunta ? "Registrar" : "Hecha"}
-                      </button>
-                      <button type="button" className="boton-secundario-claro" disabled={enviando === t.id} onClick={() => accion(t, "cancelar")}>
-                        Descartar
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
+      {grupos.map((g) => (
+        <section key={g.clave} className="pt-tareas-grupo" aria-labelledby={`pt-tareas-grupo-${g.clave}`}>
+          <h2 id={`pt-tareas-grupo-${g.clave}`} className={`pt-tareas-grupo-cab pt-tareas-grupo-${g.clave}`}>
+            {g.titulo}
+            <span className="pt-tareas-grupo-cuenta">{g.tareas.length}</span>
+          </h2>
+          <ul className="pt-tareas-lista">{g.tareas.map(fila)}</ul>
+        </section>
+      ))}
+
+      {filtro === "hecha" && tareas && tareas.length > 0 && (
+        <section className="pt-tareas-grupo pt-tareas-grupo-plano" aria-label="Tareas hechas">
+          <ul className="pt-tareas-lista">{tareas.map(fila)}</ul>
+        </section>
+      )}
 
       {fichaId && <FichaOportunidad sucursalId={sucursalId} oportunidadId={fichaId} onCerrar={() => setFichaId(null)} onCambio={cargar} />}
     </div>

@@ -3,10 +3,11 @@ import { Link } from "react-router-dom";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
 import {
-  IconoCalendario,
+  IconoAlerta,
   IconoChat,
   IconoCheck,
   IconoDocumento,
+  IconoFlecha,
   IconoLlamada,
   IconoReloj,
   IconoTareas,
@@ -14,6 +15,7 @@ import {
   IconoVistaEmbudo,
 } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
+import { nombreCampana } from "../lib/nombres";
 import { supabase } from "../lib/supabase";
 import FichaOportunidad from "./FichaOportunidad";
 import { usePortal } from "./PortalProvider";
@@ -62,15 +64,7 @@ type Tarea = {
   oportunidad_id: string;
 };
 
-function vencimiento(valor: string | null): { texto: string; tarde: boolean } | null {
-  if (!valor) return null;
-  const d = new Date(valor);
-  if (Number.isNaN(d.getTime())) return null;
-  return {
-    texto: d.toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }),
-    tarde: d.getTime() < Date.now(),
-  };
-}
+const cifra = (v: number) => v.toLocaleString("es-MX");
 
 /** Tiempo transcurrido corto: «12 min», «7 h», «3 d». */
 function hace(valor: string | null): string {
@@ -79,6 +73,22 @@ function hace(valor: string | null): string {
   if (min < 60) return `${min} min`;
   const horas = Math.round(min / 60);
   return horas < 48 ? `${horas} h` : `${Math.round(horas / 24)} d`;
+}
+
+/**
+ * Vencimiento de una tarea para la pastilla: «Vencida hace 10 d» (peligro), «Vence en 5 h» si es dentro de 24 h
+ * (aviso) o la fecha. La fecha y hora completas van en el tooltip.
+ */
+function vencimiento(valor: string | null): { texto: string; completo: string; tono: "tarde" | "pronto" | "normal" } | null {
+  if (!valor) return null;
+  const d = new Date(valor);
+  if (Number.isNaN(d.getTime())) return null;
+  const completo = d.toLocaleString("es-MX", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+  const falta = Math.round((d.getTime() - Date.now()) / 60000);
+  if (falta < 0) return { texto: `Vencida hace ${hace(valor)}`, completo, tono: "tarde" };
+  if (falta < 60) return { texto: `Vence en ${falta} min`, completo, tono: "pronto" };
+  if (falta < 24 * 60) return { texto: `Vence en ${Math.round(falta / 60)} h`, completo, tono: "pronto" };
+  return { texto: `Vence ${d.toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`, completo, tono: "normal" };
 }
 
 function saludo(): string {
@@ -104,11 +114,35 @@ function iconoActividad(tipo: string): ReactNode {
   return <IconoDocumento />;
 }
 
-type Indicador = { etiqueta: string; valor: number; nota?: string; alerta?: boolean; a: string; icono: ReactNode };
+type Indicador = { etiqueta: string; valor: number; nota?: string; ayuda?: string; alerta?: boolean; a: string; icono: ReactNode };
+
+/** Banda de indicadores. Ícono neutro; en alerta el ícono pasa a IconoAlerta y el número a color de peligro. */
+function GrupoIndicadores({ titulo, lista }: { titulo: string; lista: Indicador[] }) {
+  return (
+    <div className="ini-kpi-grupo" role="group" aria-label={titulo}>
+      <span className="ini-sobretitulo" aria-hidden="true">
+        {titulo}
+      </span>
+      <div className="ini-kpi-banda">
+        {lista.map((i) => (
+          <Link key={i.etiqueta} to={i.a} className={`ini-kpi${i.alerta ? " ini-kpi-alerta" : ""}`} title={i.ayuda}>
+            <span className="ini-kpi-etiqueta">
+              {i.alerta ? <IconoAlerta /> : i.icono}
+              {i.etiqueta}
+            </span>
+            <strong className="ini-kpi-valor">{cifra(i.valor)}</strong>
+            {i.nota && <small className="ini-kpi-nota">{i.nota}</small>}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
- * Inicio del portal. Arriba, los números del día; a la izquierda lo que hay que atender ahora (tareas y leads sin
- * intentar o fuera de tiempo, que abren su ficha) y lo último que pasó; a la derecha, la cartera por estado y campaña.
+ * Inicio del portal. Arriba, los números del día en dos bandas (lo que hay que atender y los resultados); a la
+ * izquierda las tareas por atender y los leads que esperan contacto (abren su ficha) y lo último que pasó; a la
+ * derecha, la cartera por estado y campaña.
  */
 export default function InicioPortal() {
   const { portal } = usePortal();
@@ -155,98 +189,138 @@ export default function InicioPortal() {
   if (error) return <Alerta tipo="error">{error}</Alerta>;
   if (!resumen) return <Cargador />;
 
-  const indicadores: Indicador[] = [
-    { etiqueta: "Tareas vencidas", valor: resumen.tareas_vencidas, alerta: resumen.tareas_vencidas > 0, a: "/tareas", icono: <IconoTareas /> },
+  // Las tareas vencidas y las pendientes van en un solo recuadro: el número es lo vencido y la nota da el total.
+  const porAtender: Indicador[] = [
     {
-      etiqueta: "Tareas pendientes",
-      valor: resumen.tareas_pendientes,
-      nota: resumen.tareas_vencen_hoy > 0 ? `${resumen.tareas_vencen_hoy} vencen en 24 h` : undefined,
+      etiqueta: "Tareas vencidas",
+      valor: resumen.tareas_vencidas,
+      alerta: resumen.tareas_vencidas > 0,
+      nota: `de ${cifra(resumen.tareas_pendientes)} pendientes${resumen.tareas_vencen_hoy > 0 ? ` · ${cifra(resumen.tareas_vencen_hoy)} vencen en 24 h` : ""}`,
       a: "/tareas",
-      icono: <IconoCalendario />,
+      icono: <IconoTareas />,
     },
-    { etiqueta: "Sin intentar contactar", valor: resumen.sin_intentar, a: "/base-datos", icono: <IconoUsuarios /> },
-    { etiqueta: "Fuera de tiempo", valor: resumen.fuera_sla, alerta: resumen.fuera_sla > 0, a: "/base-datos", icono: <IconoReloj /> },
-    { etiqueta: "Contactos de hoy", valor: resumen.contactos_hoy, nota: `${resumen.contactos_efectivos_hoy} efectivos`, a: "/reportes", icono: <IconoLlamada /> },
-    { etiqueta: "Ventas del mes", valor: resumen.ventas_mes, a: "/reportes", icono: <IconoCheck /> },
+    {
+      etiqueta: "Sin intentar contactar",
+      valor: resumen.sin_intentar,
+      ayuda: "Leads abiertos sin ninguna llamada ni WhatsApp",
+      a: "/base-datos",
+      icono: <IconoUsuarios />,
+    },
+    {
+      etiqueta: "Fuera de tiempo",
+      valor: resumen.fuera_sla,
+      alerta: resumen.fuera_sla > 0,
+      ayuda: "Leads que ya pasaron el tiempo máximo de su estado",
+      a: "/base-datos",
+      icono: <IconoReloj />,
+    },
   ];
-  const abiertos = resumen.embudo.reduce((n, e) => n + e.total, 0);
-  const porAtender = tareas.length + resumen.atender_total;
-  const n = (v: number) => v.toLocaleString("es-MX");
+  const resultados: Indicador[] = [
+    {
+      etiqueta: "Contactos de hoy",
+      valor: resumen.contactos_hoy,
+      nota: `${cifra(resumen.contactos_efectivos_hoy)} ${resumen.contactos_efectivos_hoy === 1 ? "contestó" : "contestaron"}`,
+      a: "/base-datos",
+      icono: <IconoLlamada />,
+    },
+    { etiqueta: "Ventas del mes", valor: resumen.ventas_mes, a: "/base-datos", icono: <IconoCheck /> },
+  ];
+
+  const abiertos = resumen.embudo.reduce((suma, e) => suma + e.total, 0);
+  const mayorCampana = Math.max(1, ...resumen.campanas.map((c) => c.total));
+  const pendientesDelDia = [
+    resumen.atender_total > 0 && `${cifra(resumen.atender_total)} ${resumen.atender_total === 1 ? "lead espera" : "leads esperan"} contacto`,
+    resumen.tareas_vencidas > 0 && `${cifra(resumen.tareas_vencidas)} ${resumen.tareas_vencidas === 1 ? "tarea vencida" : "tareas vencidas"}`,
+  ].filter(Boolean);
 
   return (
-    <div className="pagina-formulario inicio">
-      <header className="inicio-encabezado">
-        <h1 className="inicio-titulo">
+    <div className="pagina-formulario inicio pt-inicio">
+      <header className="ini-encabezado">
+        <h2 className="ini-saludo">
           {saludo()}
           {nombre ? `, ${nombre}` : ""}
-        </h1>
+        </h2>
         <p>
-          {hoy()} ·{" "}
-          {resumen.atender_total > 0
-            ? `${n(resumen.atender_total)} ${resumen.atender_total === 1 ? "lead espera" : "leads esperan"} atención`
-            : "Todo al día"}
+          {hoy()} · {pendientesDelDia.length > 0 ? pendientesDelDia.join(" · ") : "Todo al día"}
         </p>
       </header>
 
-      <section className="inicio-indicadores" aria-label="Indicadores del día">
-        {indicadores.map((i) => (
-          <Link key={i.etiqueta} to={i.a} className={`inicio-ind${i.alerta ? " inicio-ind-alerta" : ""}`}>
-            <span className="inicio-ind-icono">{i.icono}</span>
-            <span className="inicio-ind-texto">
-              <span>{i.etiqueta}</span>
-              <strong>{n(i.valor)}</strong>
-              {i.nota && <small>{i.nota}</small>}
-            </span>
-          </Link>
-        ))}
+      <section className="ini-kpis" aria-label="Indicadores del día">
+        <GrupoIndicadores titulo="Por atender" lista={porAtender} />
+        <GrupoIndicadores titulo="Resultados" lista={resultados} />
       </section>
 
-      <div className="inicio-rejilla">
-        <div className="inicio-columna">
-          <section className="inicio-tarjeta">
-            <div className="inicio-cab">
-              <h3>
-                Atender ahora
-                {porAtender > 0 && <span className="inicio-contador">{n(porAtender)}</span>}
+      <div className="ini-rejilla">
+        <div className="ini-columna">
+          <section className="ini-tarjeta" aria-labelledby="ini-tareas-titulo">
+            <div className="ini-cab">
+              <h3 id="ini-tareas-titulo">
+                Tareas por atender
+                <span className="ini-contador">{cifra(resumen.tareas_pendientes)}</span>
               </h3>
-              <Link to="/base-datos" className="boton-tenue">
-                Ver base de datos
+              <Link to="/tareas" className="ini-enlace">
+                Ver todas
+                <IconoFlecha />
               </Link>
             </div>
 
-            {porAtender === 0 && (
-              <div className="inicio-vacio">
+            {tareas.length === 0 ? (
+              <p className="ini-vacio">
                 <IconoCheck />
-                <p>Todo al día: no hay tareas pendientes ni leads esperando contacto.</p>
-              </div>
-            )}
-
-            {tareas.length > 0 && (
-              <ul className="inicio-tareas">
+                No hay tareas pendientes.
+              </p>
+            ) : (
+              <ul className="ini-tareas">
                 {tareas.map((t) => {
                   const v = vencimiento(t.vence_en);
+                  const detalle = [t.titulo, t.tipo === "pregunta" ? "Pregunta" : null, t.asignado_a].filter(Boolean).join(" · ");
                   return (
                     <li key={t.id}>
-                      <button type="button" onClick={() => setFichaId(t.oportunidad_id)}>
-                        <IconoTareas className="inicio-tarea-icono" />
-                        <span className="inicio-tarea-texto">
-                          <strong>{t.titulo}</strong>
-                          <small>
-                            {t.cliente ?? "Sin nombre"}
-                            {t.tipo === "pregunta" ? " · Pregunta" : ""}
-                          </small>
+                      <button type="button" className="ini-tarea" onClick={() => setFichaId(t.oportunidad_id)}>
+                        <span className="ini-avatar" aria-hidden="true">
+                          {iniciales(t.cliente)}
                         </span>
-                        {v && <span className={`tarea-vence${v.tarde ? " tarea-vence-tarde" : ""}`}>{v.texto}</span>}
+                        <span className="ini-tarea-texto">
+                          <strong>{t.cliente ?? "Sin nombre"}</strong>
+                          <small>{detalle}</small>
+                        </span>
+                        {v && (
+                          <span className={`ini-pastilla ini-pastilla-${v.tono}`} title={v.completo}>
+                            {v.tono === "tarde" && <IconoAlerta />}
+                            {v.texto}
+                          </span>
+                        )}
                       </button>
                     </li>
                   );
                 })}
               </ul>
             )}
+          </section>
 
-            {resumen.atender.length > 0 && (
-              <div className="inicio-tabla">
-                <div className="inicio-tabla-cab" aria-hidden="true">
+          <section className="ini-tarjeta" aria-labelledby="ini-leads-titulo">
+            <div className="ini-cab">
+              <div className="ini-cab-texto">
+                <h3 id="ini-leads-titulo">
+                  Leads esperando contacto
+                  <span className="ini-contador">{cifra(resumen.atender_total)}</span>
+                </h3>
+                <p>Sin intentar o fuera de tiempo. Los fuera de tiempo van primero.</p>
+              </div>
+              <Link to="/base-datos" className="ini-enlace">
+                Ver en Leads
+                <IconoFlecha />
+              </Link>
+            </div>
+
+            {resumen.atender.length === 0 ? (
+              <p className="ini-vacio">
+                <IconoCheck />
+                Ningún lead espera contacto: todos tienen intento y van a tiempo.
+              </p>
+            ) : (
+              <div className="ini-tabla">
+                <div className="ini-tabla-cab" aria-hidden="true">
                   <span>Cliente</span>
                   <span>Campaña</span>
                   <span>Estado del lead</span>
@@ -254,18 +328,27 @@ export default function InicioPortal() {
                   <span>Esperando</span>
                 </div>
                 {resumen.atender.map((l) => (
-                  <button key={l.id} type="button" className="inicio-tabla-fila" onClick={() => setFichaId(l.id)}>
-                    <span className="inicio-cliente">
-                      <span className="inicio-avatar">{iniciales(l.cliente)}</span>
+                  <button key={l.id} type="button" className="ini-tabla-fila" onClick={() => setFichaId(l.id)}>
+                    <span className="ini-cliente">
+                      <span className="ini-avatar" aria-hidden="true">
+                        {iniciales(l.cliente)}
+                      </span>
                       <strong>{l.cliente ?? "Sin nombre"}</strong>
                     </span>
-                    <span>{l.campana ? <span className="embudo-mini">{l.campana}</span> : "—"}</span>
-                    <span className="inicio-estado" style={{ "--etapa": l.color } as CSSProperties}>
+                    <span>{l.campana ? <span className="ini-chip">{nombreCampana(l.campana)}</span> : "—"}</span>
+                    <span className="ini-estado" style={{ "--etapa": l.color } as CSSProperties}>
                       {l.estado}
                     </span>
-                    <span className="inicio-ejecutivo">{l.ejecutivo ?? "Sin asignar"}</span>
-                    <span className="inicio-espera">
-                      <span className={`inicio-pill${l.fuera_sla ? " inicio-pill-alerta" : ""}`}>{l.fuera_sla ? "Fuera de tiempo" : "Sin intentar"}</span>
+                    <span className="ini-ejecutivo">{l.ejecutivo ?? "Sin asignar"}</span>
+                    <span className="ini-espera">
+                      {l.fuera_sla ? (
+                        <span className="ini-pastilla ini-pastilla-tarde">
+                          <IconoAlerta />
+                          Fuera de tiempo
+                        </span>
+                      ) : (
+                        <span className="ini-pastilla ini-pastilla-normal">Sin intentar</span>
+                      )}
                       <small>{hace(l.entro_a_etapa_en)}</small>
                     </span>
                   </button>
@@ -273,28 +356,30 @@ export default function InicioPortal() {
               </div>
             )}
             {resumen.atender_total > resumen.atender.length && (
-              <p className="rep-ayuda">Y {n(resumen.atender_total - resumen.atender.length)} leads más esperando contacto en la base de datos.</p>
+              <p className="ini-pie">
+                Se muestran los {resumen.atender.length} más urgentes de {cifra(resumen.atender_total)}.
+              </p>
             )}
           </section>
 
-          <section className="inicio-tarjeta">
-            <div className="inicio-cab">
-              <h3>Actividad reciente</h3>
-              <span className="inicio-total">Últimos 7 días</span>
+          <section className="ini-tarjeta" aria-labelledby="ini-actividad-titulo">
+            <div className="ini-cab">
+              <h3 id="ini-actividad-titulo">Actividad reciente</h3>
+              <span className="ini-meta">Últimos 7 días</span>
             </div>
             {resumen.actividad.length === 0 ? (
-              <p className="auto-vacio">Sin movimiento en la cartera esta semana. Aquí aparecerán las llamadas, los WhatsApp y los cambios de estado.</p>
+              <p className="ini-nota">Sin movimiento en la cartera esta semana. Aquí aparecerán las llamadas, los WhatsApp y los cambios de estado.</p>
             ) : (
-              <ul className="inicio-actividad">
+              <ul className="ini-actividad">
                 {resumen.actividad.map((a, i) => (
                   <li key={`${a.oportunidad_id}-${a.creado_en}-${i}`}>
-                    <button type="button" onClick={() => setFichaId(a.oportunidad_id)}>
-                      <span className="inicio-actividad-icono">{iconoActividad(a.tipo)}</span>
-                      <span className="inicio-actividad-texto">
+                    <button type="button" className="ini-actividad-fila" onClick={() => setFichaId(a.oportunidad_id)}>
+                      <span className="ini-actividad-icono">{iconoActividad(a.tipo)}</span>
+                      <span className="ini-actividad-texto">
                         <strong>{a.cliente ?? "Sin nombre"}</strong> · {a.titulo}
                         {a.autor && <small>{a.autor}</small>}
                       </span>
-                      <span className="inicio-actividad-cuando">{hace(a.creado_en)}</span>
+                      <span className="ini-actividad-cuando">{hace(a.creado_en)}</span>
                     </button>
                   </li>
                 ))}
@@ -303,49 +388,54 @@ export default function InicioPortal() {
           </section>
         </div>
 
-        <div className="inicio-columna">
-          <section className="inicio-tarjeta">
-            <div className="inicio-cab">
-              <h3>Embudo</h3>
-              <span className="inicio-total">{n(abiertos)} abiertos</span>
+        <div className="ini-columna">
+          <section className="ini-tarjeta" aria-labelledby="ini-embudo-titulo">
+            <div className="ini-cab">
+              <h3 id="ini-embudo-titulo">Embudo</h3>
+              <span className="ini-meta">
+                {cifra(abiertos)} {abiertos === 1 ? "lead abierto" : "leads abiertos"}
+              </span>
             </div>
-            <div className="inicio-segmentos" role="img" aria-label="Leads abiertos por estado">
+            <div className="ini-segmentos" role="img" aria-label="Leads abiertos por estado">
               {abiertos === 0 ? (
-                <span className="inicio-segmento-vacio" />
+                <span className="ini-segmento-vacio" />
               ) : (
                 resumen.embudo
                   .filter((e) => e.total > 0)
                   .map((e) => <span key={e.nombre} style={{ flexGrow: e.total, background: e.color }} title={`${e.nombre}: ${e.total}`} />)
               )}
             </div>
-            <ul className="inicio-leyenda">
+            <ul className="ini-leyenda">
               {resumen.embudo.map((e) => (
-                <li key={e.nombre} className={e.total === 0 ? "inicio-leyenda-cero" : undefined}>
-                  <span className="inicio-leyenda-punto" style={{ background: e.total === 0 ? undefined : e.color }} />
-                  <span className="inicio-leyenda-nombre">{e.nombre}</span>
-                  <strong>{n(e.total)}</strong>
+                <li key={e.nombre} className={e.total === 0 ? "ini-leyenda-cero" : undefined}>
+                  <span className="ini-leyenda-punto" style={{ background: e.total === 0 ? undefined : e.color }} />
+                  <span className="ini-leyenda-nombre">{e.nombre}</span>
+                  <strong>{cifra(e.total)}</strong>
                   <small>{abiertos > 0 ? `${Math.round((e.total / abiertos) * 100)}%` : "—"}</small>
                 </li>
               ))}
             </ul>
           </section>
 
-          <section className="inicio-tarjeta">
-            <div className="inicio-cab">
-              <h3>Leads por campaña</h3>
+          <section className="ini-tarjeta" aria-labelledby="ini-campanas-titulo">
+            <div className="ini-cab">
+              <h3 id="ini-campanas-titulo">Leads por campaña</h3>
+              <span className="ini-meta">Abiertos</span>
             </div>
             {resumen.campanas.length === 0 ? (
-              <p className="auto-vacio">No hay leads abiertos en campaña.</p>
+              <p className="ini-nota">No hay leads abiertos en campaña.</p>
             ) : (
-              <div className="inicio-campanas">
+              <ul className="ini-campanas">
                 {resumen.campanas.map((c) => (
-                  <div key={c.campana} className="inicio-campana">
-                    <span>{c.campana}</span>
-                    <strong>{n(c.total)}</strong>
-                    <small>{c.total === 1 ? "lead abierto" : "leads abiertos"}</small>
-                  </div>
+                  <li key={c.campana}>
+                    <span className="ini-campana-nombre">{nombreCampana(c.campana)}</span>
+                    <span className="ini-campana-barra" aria-hidden="true">
+                      <span style={{ width: `${(c.total / mayorCampana) * 100}%` }} />
+                    </span>
+                    <strong>{cifra(c.total)}</strong>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </section>
         </div>

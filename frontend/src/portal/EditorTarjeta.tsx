@@ -79,7 +79,7 @@ export default function EditorTarjeta({ sucursalId, onCerrar, onGuardado }: { su
     <div className="modal-fondo" onClick={onCerrar}>
       <div className="modal-tarjeta et-modal" role="dialog" aria-modal="true" aria-labelledby="et-titulo" onClick={(e) => e.stopPropagation()}>
         <div className="et-cab">
-          <h2 id="et-titulo">Vista de la tarjeta</h2>
+          <h2 id="et-titulo">Diseño de la tarjeta del embudo</h2>
           <div className="et-botones">
             <button type="button" className="boton-secundario-claro" onClick={onCerrar}>
               Cancelar
@@ -137,7 +137,7 @@ export default function EditorTarjeta({ sucursalId, onCerrar, onGuardado }: { su
                         aria-label="Agregar etiqueta"
                         onChange={(e) => e.target.value && setVista({ ...vista, etiquetas: [...vista.etiquetas, e.target.value] })}
                       >
-                        <option value="">+ Etiqueta</option>
+                        <option value="">Agregar etiqueta</option>
                         {datos.campos
                           .filter((c) => !vista.etiquetas.includes(c.nombre_tecnico))
                           .map((c) => (

@@ -1,0 +1,259 @@
+/* Portal de sucursal: automatizaciones. Se carga después de formulario.css, así que gana a igual especificidad. */
+
+.pt-automatizaciones { display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- Navegación de apartados: tres grupos rotulados con pestañas subrayadas ---------- */
+
+.pt-automatizaciones .pt-auto-nav { display: flex; flex-wrap: wrap; align-items: flex-end; row-gap: 8px; }
+/* La raya de abajo sigue hasta el borde derecho aunque los grupos no lleguen. */
+.pt-automatizaciones .pt-auto-nav::after { content: ""; flex: 1 1 0; min-width: 0; align-self: stretch; border-bottom: 1px solid var(--gris-200); }
+.pt-automatizaciones .pt-auto-nav-grupo { position: relative; flex: none; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid var(--gris-200); }
+.pt-automatizaciones .pt-auto-nav-grupo + .pt-auto-nav-grupo { padding-left: 17px; }
+.pt-automatizaciones .pt-auto-nav-grupo + .pt-auto-nav-grupo::before { content: ""; position: absolute; left: 8px; top: 2px; bottom: 8px; width: 1px; background: var(--gris-200); }
+.pt-automatizaciones .pt-auto-nav-titulo { padding: 0 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; color: var(--gris-600); }
+.pt-automatizaciones .pt-auto-nav-opciones { display: flex; }
+.pt-automatizaciones .pt-auto-nav-opcion {
+  margin-bottom: -1px;
+  padding: 8px 12px 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--gris-600);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color var(--duracion) var(--curva);
+}
+.pt-automatizaciones .pt-auto-nav-opcion:hover { color: var(--gris-900); }
+.pt-automatizaciones .pt-auto-nav-opcion-activa { font-weight: 600; color: var(--gris-900); border-bottom-color: var(--marca); }
+
+/* ---------- Cabecera de cada apartado: título, una línea y «Cómo funciona» plegable ---------- */
+
+.pt-automatizaciones .pt-auto-cab { display: flex; flex-direction: column; gap: 4px; }
+.pt-automatizaciones .pt-auto-cab h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--gris-900); }
+.pt-automatizaciones .pt-auto-cab > p { margin: 0; max-width: 72ch; font-size: 13px; line-height: 1.5; color: var(--gris-600); }
+
+.pt-automatizaciones .pt-auto-ayuda { margin-top: 4px; }
+.pt-automatizaciones .pt-auto-ayuda > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gris-700);
+  list-style: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.pt-automatizaciones .pt-auto-ayuda > summary::-webkit-details-marker { display: none; }
+.pt-automatizaciones .pt-auto-ayuda > summary:hover { color: var(--gris-900); }
+.pt-automatizaciones .pt-auto-ayuda-flecha { transform: rotate(-90deg); transition: transform var(--duracion) var(--curva); }
+.pt-automatizaciones .pt-auto-ayuda[open] .pt-auto-ayuda-flecha { transform: none; }
+.pt-automatizaciones .pt-auto-ayuda-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 80ch;
+  margin-top: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--gris-700);
+  background: #fff;
+  border: 1px solid var(--gris-200);
+  border-radius: 8px;
+}
+.pt-automatizaciones .pt-auto-ayuda-cuerpo p { margin: 0; }
+
+/* ---------- Tarjetas de los mensajes automáticos (primer mensaje, sin respuesta, seguimiento) ---------- */
+
+.pt-automatizaciones .pm-tarjetas { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; margin-top: 16px; }
+.pt-automatizaciones .pm-tarjeta { gap: 14px; padding: 16px 18px; }
+/* Encendida o apagada lo dice el interruptor; el borde se queda neutro. */
+.pt-automatizaciones .pm-tarjeta-activa { border-color: var(--gris-200); }
+.pt-automatizaciones .pm-tarjeta-titulo h3 { font-size: 15px; font-weight: 600; color: var(--gris-900); }
+.pt-automatizaciones .pm-tarjeta-titulo .interruptor { flex: none; min-width: 116px; }
+.pt-automatizaciones .pm-estado {
+  gap: 3px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--gris-700);
+  background: var(--gris-50);
+  border: 1px solid var(--gris-200);
+  border-radius: 8px;
+}
+.pt-automatizaciones .pm-estado strong { font-weight: 600; color: var(--gris-900); }
+.pt-automatizaciones .pt-auto-prueba {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--aviso);
+  background: var(--aviso-suave);
+  border: 1px solid var(--aviso-borde);
+  border-radius: 8px;
+}
+.pt-automatizaciones .pm-etiqueta { font-size: 13px; }
+.pt-automatizaciones .pm-ultima { padding-top: 12px; border-top-color: var(--gris-200); }
+.pt-automatizaciones .pm-acciones {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--gris-200);
+}
+.pt-automatizaciones .pm-acciones .boton-guardar { margin-left: auto; }
+
+/* ---------- Tareas por estado ---------- */
+
+/* El estado elegido se marca en gris con la raya de marca; el color del estado se queda solo en su punto. */
+.pt-automatizaciones .auto-etapa-activa { color: var(--gris-900); background: var(--gris-100); box-shadow: inset 2px 0 0 var(--marca); }
+.pt-automatizaciones .auto-etapa-sucia { flex: none; background: var(--aviso); }
+.pt-automatizaciones .auto-panel { gap: 14px; padding: 18px 20px; }
+.pt-automatizaciones .auto-panel-cab { align-items: center; }
+.pt-automatizaciones .pt-auto-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; color: var(--gris-900); }
+.pt-automatizaciones .pt-auto-estado-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris-900);
+  background: var(--gris-50);
+  border: 1px solid var(--gris-200);
+  border-radius: 999px;
+}
+.pt-automatizaciones .pt-auto-estado-punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--etapa, var(--gris-400)); }
+
+/* Tiempo máximo: bloque propio con su botón, porque se guarda aparte de las tareas. */
+.pt-automatizaciones .pt-auto-tiempo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px 24px;
+  padding: 14px 16px;
+  background: var(--gris-50);
+  border: 1px solid var(--gris-200);
+  border-radius: 10px;
+}
+.pt-automatizaciones .pt-auto-tiempo-texto h4 { margin: 0 0 3px; font-size: 13px; font-weight: 600; color: var(--gris-900); }
+.pt-automatizaciones .pt-auto-tiempo-texto p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--gris-600); }
+.pt-automatizaciones .pt-auto-tiempo-texto .pt-auto-tiempo-nota { margin-top: 2px; color: var(--gris-500); }
+.pt-automatizaciones .pt-auto-tiempo-campo { display: flex; align-items: flex-end; gap: 8px; }
+.pt-automatizaciones .pt-auto-tiempo-campo .auto-campo { width: 120px; }
+.pt-automatizaciones .pt-auto-tiempo-campo .boton-secundario-claro { height: 36px; padding-top: 0; padding-bottom: 0; white-space: nowrap; }
+.pt-automatizaciones .pt-auto-tiempo-estado { grid-column: 1 / -1; }
+
+.pt-automatizaciones .pt-auto-pestana-ayuda { margin: -4px 0 0; font-size: 12.5px; color: var(--gris-500); }
+.pt-automatizaciones .auto-vacio { color: var(--gris-500); }
+.pt-automatizaciones .auto-tarjeta { gap: 14px; padding: 14px 16px; }
+.pt-automatizaciones .auto-tarjeta-cab .interruptor { flex: none; min-width: 116px; }
+.pt-automatizaciones .auto-disparo { padding-bottom: 14px; border-bottom: 1px solid var(--gris-200); }
+.pt-automatizaciones .auto-quitar:hover { color: var(--peligro); background: var(--peligro-suave); }
+.pt-automatizaciones .pt-auto-cuidado { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 500; color: var(--aviso); }
+
+/* Guardado de las tareas del estado: al pie del panel y pegado abajo mientras se edita. */
+.pt-automatizaciones .pt-auto-pie {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 4px -20px -18px;
+  padding: 12px 20px;
+  background: #fff;
+  border-top: 1px solid var(--gris-200);
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 -6px 10px -8px rgba(16, 24, 40, 0.18);
+}
+.pt-automatizaciones .pt-auto-pie .boton-guardar { margin-left: auto; }
+
+/* ---------- Contrato, Etapas del vehículo y Definir campañas ---------- */
+
+.pt-automatizaciones .rep-tarjeta { gap: 12px; padding: 16px 20px; }
+.pt-automatizaciones .rep-tarjeta h3 { font-size: 15px; font-weight: 600; }
+.pt-automatizaciones .rep-ayuda { font-size: 12.5px; line-height: 1.5; }
+.pt-automatizaciones .rep-kpi-alerta { background: var(--peligro-suave); border-color: var(--peligro-borde); }
+.pt-automatizaciones .rep-kpi-alerta strong { color: var(--peligro); }
+
+/* Lo que se guarda junto con un solo botón, y la barra de ese botón pegada abajo. */
+.pt-automatizaciones .pt-auto-editable { display: flex; flex-direction: column; gap: 16px; }
+.pt-automatizaciones .pt-auto-barra {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  background: #fff;
+  border: 1px solid var(--gris-200);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(16, 24, 40, 0.08);
+}
+.pt-automatizaciones .pt-auto-barra .boton-guardar { margin-left: auto; }
+
+/* Pie de una tarjeta con su guardado. */
+.pt-automatizaciones .pt-auto-pie-tarjeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--gris-200);
+}
+.pt-automatizaciones .pt-auto-pie-tarjeta .boton-guardar { margin-left: auto; }
+
+/* Reglas y campañas de la lista */
+.pt-automatizaciones .camp-def { gap: 12px; margin-top: 0; padding: 14px 16px; background: #fff; border-color: var(--gris-200); }
+.pt-automatizaciones .camp-def + .camp-def { margin-top: 0; }
+/* Apagada: fondo gris en vez de opacidad, para que se siga leyendo. */
+.pt-automatizaciones .camp-def-apagada { opacity: 1; background: var(--gris-50); }
+.pt-automatizaciones .camp-def-cab { gap: 10px; }
+.pt-automatizaciones .camp-def-cab .interruptor { flex: none; min-width: 116px; }
+.pt-automatizaciones .camp-def-orden {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gris-600);
+  background: var(--gris-100);
+  border-radius: 50%;
+}
+.pt-automatizaciones .camp-def-agregar { margin-top: 0; }
+.pt-automatizaciones .seg-bloque h4 { margin: 2px 0 0; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gris-500); }
+.pt-automatizaciones .pt-auto-resumen { padding: 8px 12px; color: var(--gris-700); background: var(--gris-50); border: 1px solid var(--gris-200); border-radius: 8px; }
+.pt-automatizaciones .camp-def-apagada .pt-auto-resumen { background: #fff; }
+
+/* ---------- Pantallas angostas ---------- */
+
+@media (max-width: 720px) {
+  /* Los grupos se deslizan de lado dentro de la barra; la página no se mueve. */
+  .pt-automatizaciones .pt-auto-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .pt-automatizaciones .pt-auto-nav::-webkit-scrollbar { display: none; }
+  .pt-automatizaciones .pt-auto-tiempo { grid-template-columns: 1fr; }
+  .pt-automatizaciones .pt-auto-tiempo-campo .auto-campo { flex: 1; width: auto; }
+  .pt-automatizaciones .auto-panel { padding: 16px; }
+  .pt-automatizaciones .pt-auto-pie { margin: 4px -16px -16px; padding: 12px 16px; }
+  .pt-automatizaciones .rep-tarjeta { padding: 16px; }
+}

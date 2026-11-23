@@ -1,0 +1,229 @@
+/* Portal de sucursal: plantillas. Se carga después de formulario.css, así que gana a igual especificidad. */
+/* Todo cuelga de .pt-plantillas (listado y formulario) para no tocar otras pantallas. */
+
+/* ---------- Barra de la página: descripción a la izquierda, acciones a la derecha ---------- */
+.pt-plantillas .pt-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-height: 36px;
+  margin-bottom: 16px;
+}
+.pt-plantillas .pt-descripcion {
+  flex: 1 1 320px;
+  max-width: 72ch;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--gris-600);
+}
+.pt-plantillas .pt-barra-acciones { display: flex; align-items: center; gap: 8px; flex: none; }
+.pt-plantillas .pt-barra-acciones .boton-guardar,
+.pt-plantillas .pt-barra-acciones .boton-secundario-claro { height: 36px; padding: 0 14px; white-space: nowrap; }
+.pt-plantillas .pt-barra-acciones svg { width: 15px; height: 15px; flex: none; }
+
+.pt-plantillas .pt-girando { animation: pt-girar 0.9s linear infinite; }
+@keyframes pt-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .pt-plantillas .pt-girando { animation: none; }
+}
+
+.pt-plantillas .pt-aviso { padding-top: 0; margin-bottom: 12px; }
+
+/* En el formulario la barra cierra con la misma línea que separa las secciones */
+.pt-plantillas.pt-formulario .pt-barra {
+  margin-bottom: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--gris-200);
+}
+.pt-plantillas.pt-formulario .pt-barra .pastilla { flex: none; }
+
+/* ---------- Búsqueda y filtros por estado ---------- */
+.pt-plantillas .pt-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.pt-plantillas .pt-buscar { width: 280px; min-width: 220px; }
+.pt-plantillas .pt-buscar > svg { width: 15px; height: 15px; flex: none; color: var(--gris-400); }
+.pt-plantillas .pt-buscar .tabla-buscar-limpiar svg { width: 14px; height: 14px; }
+
+.pt-plantillas .pt-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.pt-plantillas .pt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--gris-600);
+  background: #fff;
+  border: 1px solid var(--gris-200);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color var(--duracion) var(--curva), color var(--duracion) var(--curva);
+}
+.pt-plantillas .pt-chip:hover { color: var(--gris-900); border-color: var(--gris-300); }
+.pt-plantillas .pt-chip-total { font-size: 11px; font-weight: 600; color: var(--gris-400); font-variant-numeric: tabular-nums; }
+.pt-plantillas .pt-chip-activo,
+.pt-plantillas .pt-chip-activo:hover { color: var(--gris-900); background: var(--marca-suave); border-color: var(--marca-borde); }
+.pt-plantillas .pt-chip-activo .pt-chip-total { color: var(--gris-600); }
+
+.pt-plantillas .pt-total { margin-left: auto; font-size: 12.5px; color: var(--gris-500); }
+
+/* ---------- Tabla ---------- */
+.pt-plantillas .pt-tabla th { border-right: 0; }
+.pt-plantillas .pt-tabla th.pt-col-acciones { text-align: right; }
+.pt-plantillas .pt-tabla td {
+  height: 48px;
+  padding: 8px 14px;
+  border-right: 0;
+}
+
+.pt-plantillas .pt-tabla td.pt-nombre { min-width: 220px; white-space: normal; }
+.pt-plantillas .pt-nombre-visible { display: block; font-weight: 500; color: var(--gris-900); }
+.pt-plantillas .pt-nombre-tecnico {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--gris-400);
+  background: none;
+}
+
+.pt-plantillas .pt-tabla td.pt-secundario { color: var(--gris-600); }
+
+.pt-plantillas .pt-tabla td.pt-estado { white-space: normal; }
+.pt-plantillas .pt-motivo {
+  max-width: 260px;
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--gris-600);
+}
+
+/* «A quién se manda» hace salto de línea y no invade la columna de acciones */
+.pt-plantillas .pt-tabla td.pt-celda-reglas {
+  min-width: 220px;
+  max-width: 380px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--gris-600);
+  white-space: normal;
+}
+
+/* Acciones de fila: tenues, sin caja hasta pasar el cursor por la fila */
+.pt-plantillas .pt-tabla td.pt-acciones { width: 1%; text-align: right; }
+.pt-plantillas .pt-acciones-fila { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.pt-plantillas .pt-acciones .boton-tenue {
+  height: 28px;
+  padding: 0 10px;
+  white-space: nowrap;
+  color: var(--gris-700);
+  background: transparent;
+  border-color: transparent;
+}
+.pt-plantillas .pt-tabla tbody tr:hover .pt-acciones .boton-tenue,
+.pt-plantillas .pt-tabla tbody tr:focus-within .pt-acciones .boton-tenue { background: #fff; border-color: var(--gris-200); }
+.pt-plantillas .pt-tabla tbody tr .pt-acciones .boton-tenue:hover { background: var(--gris-100); border-color: var(--gris-300); color: var(--gris-900); }
+.pt-plantillas .pt-tabla tbody tr .pt-acciones .boton-tenue:disabled { color: var(--gris-400); background: var(--gris-50); border-color: var(--gris-200); }
+
+/* Eliminar: discreto al final; toma el color de peligro solo al acercarse */
+.pt-plantillas .pt-acciones .pt-eliminar { margin-left: 6px; color: var(--gris-500); }
+.pt-plantillas .pt-tabla tbody tr:hover .pt-acciones .pt-eliminar,
+.pt-plantillas .pt-tabla tbody tr:focus-within .pt-acciones .pt-eliminar { color: var(--peligro); border-color: transparent; background: transparent; }
+.pt-plantillas .pt-tabla tbody tr .pt-acciones .pt-eliminar:hover { color: var(--peligro); background: var(--peligro-suave); border-color: var(--peligro-borde); }
+
+/* En pantallas táctiles no hay cursor: los botones se ven siempre como botones */
+@media (hover: none) {
+  .pt-plantillas .pt-acciones .boton-tenue { background: #fff; border-color: var(--gris-200); }
+  .pt-plantillas .pt-acciones .pt-eliminar { color: var(--peligro); border-color: var(--peligro-borde); }
+}
+
+/* Encabezado de cada grupo (por campaña) */
+.pt-plantillas .pt-tabla .pt-grupo th {
+  position: static;
+  padding: 14px 14px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--gris-800);
+  background: #fff;
+  border-bottom: 1px solid var(--gris-200);
+}
+.pt-plantillas .pt-tabla tbody + tbody .pt-grupo th { border-top: 1px solid var(--gris-200); }
+.pt-plantillas .pt-grupo-total {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gris-500);
+  background: var(--gris-100);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-plantillas .pt-grupo-nota { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--gris-500); }
+
+/* Texto solo para lector de pantalla */
+.pt-plantillas .pt-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.pt-plantillas .pt-vacio .boton-tenue { margin-top: 10px; }
+
+/* ---------- Modal «A quién se manda» ---------- */
+/* Cabecera y pie fijos; solo el cuerpo se desplaza */
+.pt-plantillas .pt-reglas {
+  display: flex;
+  flex-direction: column;
+  max-width: 600px;
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: hidden;
+}
+.pt-plantillas .pt-reglas-cabecera { flex: none; padding: 20px 24px 16px; border-bottom: 1px solid var(--gris-200); }
+.pt-plantillas .pt-reglas-cabecera h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.pt-plantillas .pt-reglas-plantilla { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--gris-700); }
+.pt-plantillas .pt-reglas-cabecera p { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--gris-500); }
+
+.pt-plantillas .pt-reglas-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 24px 18px; }
+.pt-plantillas .pt-reglas-grupo { margin: 14px 0 0; }
+.pt-plantillas .pt-reglas-grupo legend { font-size: 12.5px; font-weight: 600; color: var(--gris-800); }
+.pt-plantillas .pt-reglas-conteo {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gris-600);
+  background: var(--gris-100);
+  border-radius: 999px;
+}
+.pt-plantillas .pt-reglas-cuerpo .alerta { margin-top: 14px; }
+
+.pt-plantillas .pt-reglas-pie { flex: none; padding: 14px 24px 16px; background: var(--gris-50); border-top: 1px solid var(--gris-200); }
+.pt-plantillas .pt-reglas-resumen { font-size: 12.5px; line-height: 1.5; color: var(--gris-600); }
+.pt-plantillas .pt-reglas-resumen strong { font-weight: 600; color: var(--gris-800); }
+.pt-plantillas .pt-reglas-acciones { margin-top: 12px; }
+
+/* ---------- Pantallas chicas ---------- */
+@media (max-width: 720px) {
+  .pt-plantillas .pt-barra-acciones { width: 100%; }
+  .pt-plantillas .pt-barra-acciones > * { flex: 1; }
+  .pt-plantillas .pt-buscar { width: 100%; min-width: 0; }
+  .pt-plantillas .pt-total { width: 100%; margin-left: 0; }
+}

@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import Interruptor from "../componentes/Interruptor";
 import CampoArchivo from "../componentes/CampoArchivo";
 import Alerta from "../componentes/Alerta";
+import EstadoGuardado from "../componentes/EstadoGuardado";
+import { IconoCheck } from "../componentes/Iconos";
 import { useImagen, type Imagen } from "../lib/useImagen";
 import { subirImagen } from "../lib/subirImagen";
 import { apiFetch } from "../lib/api";
@@ -100,46 +102,70 @@ export default function SucursalNueva() {
 
   // ---------- Confirmación tras crear ----------
   if (creada) {
+    const PASOS = [
+      {
+        titulo: "Definir su base de datos",
+        detalle: "Qué información guarda y qué columnas ve el personal.",
+        ruta: `/sucursales/${creada.id}/base-datos`,
+      },
+      {
+        titulo: "Conectar WhatsApp",
+        detalle: "Para recibir y enviar mensajes desde el portal.",
+        ruta: `/sucursales/${creada.id}/whatsapp`,
+      },
+      {
+        titulo: "Dar de alta a sus usuarios",
+        detalle: "Cada cuenta pertenece a una sola sucursal y entra por su propia dirección.",
+        ruta: "/usuarios/nuevo",
+      },
+    ];
+
     return (
-      <div className="pagina-formulario">
+      <div className="pagina-formulario suc">
         <nav className="migas" aria-label="Ruta">
           <Link to="/sucursales">Sucursales</Link>
           <span aria-hidden="true">/</span>
           <span>Nueva</span>
         </nav>
 
-        <header className="pagina-cabecera">
+        <section className="suc-exito">
+          <span className="suc-exito-icono">
+            <IconoCheck />
+          </span>
           <h1>Sucursal creada</h1>
-          <p>{creada.nombre} ya tiene su portal.</p>
-        </header>
+          <p>
+            {creada.nombre} ya tiene su portal. La dirección puede tardar unos minutos en abrir; revísala con
+            «Verificar» en el listado.
+          </p>
+          <a href={creada.url} target="_blank" rel="noreferrer" className="suc-url">
+            {creada.url}
+          </a>
 
-        <section className="seccion">
-          <div className="seccion-info">
-            <h2>Siguiente paso</h2>
-            <p>El portal responde en cuanto el subdominio apunte a la aplicación.</p>
-          </div>
+          <ol className="suc-pasos">
+            {PASOS.map((p, i) => (
+              <li key={p.ruta}>
+                <span className="suc-paso-numero">{i + 1}</span>
+                <span className="suc-paso-texto">
+                  <strong>{p.titulo}</strong>
+                  <span>{p.detalle}</span>
+                </span>
+                <Link to={p.ruta} className="boton-tenue">
+                  Ir
+                </Link>
+              </li>
+            ))}
+          </ol>
 
-          <div className="seccion-campos">
-            <Alerta tipo="ok">
-              Portal disponible en{" "}
-              <a href={creada.url} target="_blank" rel="noreferrer">
-                {creada.url}
-              </a>
-            </Alerta>
-
-            <p className="campo-ayuda">
-              Falta dar de alta a sus usuarios: cada cuenta pertenece a una sola sucursal
-              y solo entra por su propio subdominio.
-            </p>
-
-            <div className="pagina-acciones">
-              <button type="button" className="boton-guardar" onClick={limpiar}>
-                Crear otra sucursal
-              </button>
-              <Link to="/sucursales" className="boton-secundario-claro">
-                Ver listado
-              </Link>
-            </div>
+          <div className="suc-exito-acciones">
+            <Link to={`/sucursales/${creada.id}/editar`} className="boton-guardar">
+              Configurar sucursal
+            </Link>
+            <button type="button" className="boton-secundario-claro" onClick={limpiar}>
+              Crear otra sucursal
+            </button>
+            <Link to="/sucursales" className="boton-secundario-claro">
+              Ver listado
+            </Link>
           </div>
         </section>
       </div>
@@ -147,20 +173,22 @@ export default function SucursalNueva() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="pagina-formulario">
+    <form onSubmit={onSubmit} className="pagina-formulario suc">
       <nav className="migas" aria-label="Ruta">
         <Link to="/sucursales">Sucursales</Link>
         <span aria-hidden="true">/</span>
         <span>Nueva</span>
       </nav>
 
-      <header className="pagina-cabecera">
-        <h1>Nueva sucursal</h1>
-        <p>Define cómo se identifica y qué ve su personal al entrar al panel.</p>
+      <header className="suc-cabecera">
+        <div>
+          <h1>Nueva sucursal</h1>
+          <p>Define cómo se identifica y qué ve su personal al entrar al portal.</p>
+        </div>
       </header>
 
       {error && (
-        <div className="aviso-formulario">
+        <div className="aviso-formulario" style={{ paddingTop: 0 }}>
           <Alerta tipo="error">{error}</Alerta>
         </div>
       )}
@@ -173,39 +201,95 @@ export default function SucursalNueva() {
         </div>
 
         <div className="seccion-campos">
-          <div className="pareja-campos">
-            <div className="campo-formulario">
-              <label htmlFor="nombre">
-                Nombre <span className="obligatorio">*</span>
-              </label>
-              <input
-                id="nombre"
-                type="text"
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                placeholder="Nissan Hermosillo"
-              />
-            </div>
+          <div className="campo-formulario campo-ancho-medio">
+            <label htmlFor="nombre">
+              Nombre <span className="obligatorio">*</span>
+            </label>
+            <input
+              id="nombre"
+              type="text"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Nissan Hermosillo"
+              aria-required="true"
+            />
+          </div>
 
-            <div className="campo-formulario">
+          <div className="campo-formulario campo-ancho-medio">
+            <div className="campo-cabecera-fila">
               <label htmlFor="subdominio">
                 Subdominio <span className="obligatorio">*</span>
               </label>
-              <div className="campo-con-sufijo">
-                <input
-                  id="subdominio"
-                  type="text"
-                  value={subdominio}
-                  onChange={(e) =>
-                    setSubdominio(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
-                  }
-                  placeholder="hermosillo"
-                />
-                <span className="campo-sufijo">.ge.autoinsights.mx</span>
+              <span className="campo-pista">Dirección del portal</span>
+            </div>
+            <div className="campo-con-sufijo">
+              <input
+                id="subdominio"
+                type="text"
+                value={subdominio}
+                onChange={(e) =>
+                  setSubdominio(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
+                }
+                placeholder="hermosillo"
+                aria-required="true"
+                aria-describedby="subdominio-ayuda"
+              />
+              <span className="campo-sufijo">.ge.autoinsights.mx</span>
+            </div>
+            <p className="campo-ayuda" id="subdominio-ayuda">
+              Solo minúsculas, números y guiones (3 a 32).{" "}
+              <strong>No se puede cambiar después de crear la sucursal.</strong>
+            </p>
+            <code className="suc-url">
+              https://<b>{subdominio || "sucursal"}</b>.ge.autoinsights.mx
+            </code>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Identidad ---------- */}
+      <section className="seccion">
+        <div className="seccion-info">
+          <h2>Identidad visual</h2>
+          <p>Imágenes y color con los que se personaliza el portal de la sucursal. Puedes subirlas después.</p>
+        </div>
+
+        <div className="seccion-campos">
+          <div className="trio-campos">
+            <CampoArchivo etiqueta="Logo" recomendado="PNG transparente" imagen={logo} />
+            <CampoArchivo etiqueta="Logo para el menú" recomendado="Versión clara" imagen={logoPanel} />
+            <CampoArchivo etiqueta="Fondo de inicio de sesión" recomendado="1920×1080" imagen={imagenAcceso} />
+          </div>
+          <p className="campo-ayuda">
+            El logo sale en la pantalla de inicio de sesión. El del menú va sobre la barra lateral oscura;
+            si no subes uno, se usa el logo normal.
+          </p>
+
+          <div className="campo-formulario">
+            <label htmlFor="color">Color del panel</label>
+            <div className="campo-color">
+              <input
+                id="color"
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+              />
+              <input
+                type="text"
+                className="campo-color-texto"
+                value={color.toUpperCase()}
+                onChange={(e) => setColor(e.target.value)}
+                spellCheck={false}
+                aria-label="Código del color"
+              />
+              <div className="color-muestra">
+                <span className="suc-color-boton" style={{ background: color }}>
+                  Botón
+                </span>
+                <span className="suc-color-texto" style={{ color }}>
+                  Enlaces y acentos
+                </span>
               </div>
-              <p className="campo-ayuda">
-                Quedará como <code>{subdominio || "sucursal"}.ge.autoinsights.mx</code>
-              </p>
             </div>
           </div>
         </div>
@@ -251,62 +335,22 @@ export default function SucursalNueva() {
         </div>
       </section>
 
-      {/* ---------- Identidad ---------- */}
-      <section className="seccion">
-        <div className="seccion-info">
-          <h2>Identidad visual</h2>
-          <p>Imágenes y color con los que se personaliza el panel de la sucursal.</p>
-        </div>
-
-        <div className="seccion-campos">
-          <div className="trio-campos">
-            <CampoArchivo etiqueta="Logo" recomendado="PNG" imagen={logo} />
-            <CampoArchivo etiqueta="Logo para panel" recomendado="Claro" imagen={logoPanel} />
-            <CampoArchivo
-              etiqueta="Imagen de acceso"
-              recomendado="1920×1080"
-              imagen={imagenAcceso}
-            />
-          </div>
-
-          <div className="campo-formulario">
-            <label htmlFor="color">Color del panel</label>
-            <div className="campo-color">
-              <input
-                id="color"
-                type="color"
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-              />
-              <input
-                type="text"
-                className="campo-color-texto"
-                value={color.toUpperCase()}
-                onChange={(e) => setColor(e.target.value)}
-                spellCheck={false}
-              />
-              <div className="color-muestra" style={{ background: color }}>
-                <span>Botones y acentos</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <footer className="barra-acciones">
-        <p>
-          {paso ?? (
+        <EstadoGuardado
+          error={error}
+          paso={paso}
+          reposo={
             <>
               Los campos marcados con <span className="obligatorio">*</span> son obligatorios.
             </>
-          )}
-        </p>
+          }
+        />
         <div className="pagina-acciones">
           <Link to="/sucursales" className="boton-secundario-claro">
             Cancelar
           </Link>
           <button type="submit" className="boton-guardar" disabled={enviando}>
-            {enviando ? "Guardando…" : "Guardar sucursal"}
+            {enviando ? "Guardando…" : "Crear sucursal"}
           </button>
         </div>
       </footer>

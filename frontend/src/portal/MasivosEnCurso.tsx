@@ -101,7 +101,6 @@ export default function MasivosEnCurso({ sucursalId, refresco }: { sucursalId: s
                 {!enCurso && `${m.enviados.toLocaleString("es-MX")} enviados`}
                 {m.fallidos > 0 && ` · ${m.fallidos.toLocaleString("es-MX")} fallidos`}
                 {!enCurso && m.omitidos > 0 && ` · ${m.omitidos.toLocaleString("es-MX")} omitidos`}
-                {!enCurso && " · El detalle está en Reportes › Masivos."}
               </span>
               {enCurso && (
                 <span className="masivo-barra" aria-hidden="true">

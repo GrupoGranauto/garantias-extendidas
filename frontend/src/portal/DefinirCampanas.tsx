@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import EstadoGuardado from "../componentes/EstadoGuardado";
+import Interruptor from "../componentes/Interruptor";
 import { IconoChevron, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { usePortal } from "./PortalProvider";
@@ -156,138 +158,153 @@ export default function DefinirCampanas() {
 
   return (
     <>
-      <p className="pestana-descripcion">
-        Tú decides quién entra a cada campaña. Hay dos tipos: <strong>por días</strong> (una ventana de días desde la fecha del vehículo; se recalcula todos
-        los días) y <strong>por meses</strong> (una cohorte: todo lo que tenga la fecha en el mes de hace N meses, sin importar el día). La web calcula las campañas todos los días a la hora que definas.
-      </p>
+      <header className="pt-auto-cab">
+        <h2>Definir campañas</h2>
+        <p>Quién entra a cada campaña según la fecha de su vehículo. Se calcula sola una vez al día.</p>
+        <details className="pt-auto-ayuda">
+          <summary>
+            <IconoChevron className="icono-inline pt-auto-ayuda-flecha" />
+            Cómo funciona
+          </summary>
+          <div className="pt-auto-ayuda-cuerpo">
+            <p>
+              Tú decides quién entra a cada campaña. Hay dos tipos: <strong>por días</strong> (una ventana de días desde la fecha del vehículo; se recalcula todos
+              los días) y <strong>por meses</strong> (una cohorte: todo lo que tenga la fecha en el mes de hace N meses, sin importar el día). El portal calcula las campañas todos los días a la hora que definas.
+            </p>
+          </div>
+        </details>
+      </header>
       {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
 
-      <section className="rep-tarjeta">
-        <div className="inicio-cab">
-          <h3>Cuándo se calcula</h3>
-          <button type="button" className="boton-secundario-claro" disabled={calculando || sucio} onClick={calcularAhora}>
-            {calculando ? "Calculando…" : "Calcular ahora"}
-          </button>
-        </div>
-        <label className="auto-campo ciclo-columna">
-          <span>Hora del cálculo diario (hora de Hermosillo)</span>
-          <input type="time" className="auto-input" value={hora} onChange={(e) => { setHora(e.target.value); setSucio(true); setAviso(null); }} />
-        </label>
-        <p className="rep-ayuda">
-          {datos.ultima_corrida
-            ? `Último cálculo: ${datos.ultima_corrida.fecha} (${datos.ultima_corrida.origen === "programado" ? "automático" : datos.ultima_corrida.origen === "manual" ? "manual" : "al guardar"}). Se evaluaron ${n(datos.ultima_corrida.evaluadas)} oportunidades abiertas y ${n(datos.ultima_corrida.asignadas)} cayeron en una campaña.`
-            : "Todavía no se ha calculado. Guarda las campañas para calcular por primera vez."}{" "}
-          Solo se evalúan oportunidades abiertas, de vehículos sin garantía extendida y de clientes que no pidieron la baja de WhatsApp. Quien no tiene
-          teléfono utilizable entra a la campaña, pero no recibe el mensaje.
-        </p>
-        {sucio && <p className="rep-ayuda">Guarda los cambios para poder calcular con las reglas nuevas.</p>}
-      </section>
+      {/* La hora y las campañas se guardan juntas con la barra del pie. */}
+      <div className="pt-auto-editable">
+        <section className="rep-tarjeta">
+          <div className="inicio-cab">
+            <h3>Cuándo se calcula</h3>
+            <button type="button" className="boton-secundario-claro" disabled={calculando || sucio} onClick={calcularAhora}>
+              {calculando ? "Calculando…" : "Calcular ahora"}
+            </button>
+          </div>
+          <label className="auto-campo ciclo-columna">
+            <span>Hora del cálculo diario (hora de Hermosillo)</span>
+            <input type="time" className="auto-input" value={hora} onChange={(e) => { setHora(e.target.value); setSucio(true); setAviso(null); }} />
+          </label>
+          <p className="rep-ayuda">
+            {datos.ultima_corrida
+              ? `Último cálculo: ${datos.ultima_corrida.fecha} (${datos.ultima_corrida.origen === "programado" ? "automático" : datos.ultima_corrida.origen === "manual" ? "manual" : "al guardar"}). Se evaluaron ${n(datos.ultima_corrida.evaluadas)} oportunidades abiertas y ${n(datos.ultima_corrida.asignadas)} cayeron en una campaña.`
+              : "Todavía no se ha calculado. Guarda las campañas para calcular por primera vez."}{" "}
+            Solo se evalúan oportunidades abiertas, de vehículos sin garantía extendida y de clientes que no pidieron la baja de WhatsApp. Quien no tiene
+            teléfono utilizable entra a la campaña, pero no recibe el mensaje.
+          </p>
+          {sucio && <p className="rep-ayuda">Guarda los cambios para poder calcular con las reglas nuevas.</p>}
+        </section>
 
-      <section className="rep-tarjeta">
-        <div className="inicio-cab">
+        <section className="rep-tarjeta">
           <h3>Campañas</h3>
+          <p className="rep-ayuda">
+            Si una oportunidad cumple las reglas de varias campañas, se queda con la que esté primero en la lista.
+          </p>
+
+          {filas.map((f, i) => (
+            <div key={f.clave} className={`camp-def${f.activa ? "" : " camp-def-apagada"}`}>
+              <div className="camp-def-cab">
+                <span className="camp-def-orden">{i + 1}</span>
+                <input type="text" className="auto-input" maxLength={30} placeholder="Nombre (letras, números y _)" title="Solo letras, números y guion bajo, sin espacios" value={f.nombre} onChange={(e) => editar(f.clave, { nombre: e.target.value.replace(/[^A-Za-z0-9_]/g, "") })} aria-label="Nombre de la campaña" />
+                <select className="auto-input" value={f.tipo} onChange={(e) => cambiarTipo(f.clave, e.target.value as Tipo)} aria-label="Tipo de campaña">
+                  <option value="dias">Por días</option>
+                  <option value="meses">Por meses</option>
+                </select>
+                <Interruptor etiqueta={f.activa ? "Encendida" : "Apagada"} activo={f.activa} onChange={(v) => editar(f.clave, { activa: v })} />
+                <button type="button" className="auto-quitar" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>
+                  <IconoChevron className="icono-inline icono-arriba" />
+                </button>
+                <button type="button" className="auto-quitar" aria-label="Bajar" disabled={i === filas.length - 1} onClick={() => mover(i, 1)}>
+                  <IconoChevron className="icono-inline" />
+                </button>
+                <button type="button" className="auto-quitar" aria-label={`Quitar ${f.nombre || "campaña"}`} onClick={() => cambiar((x) => x.filter((y) => y.clave !== f.clave))}>
+                  <IconoXMarca className="icono-inline" />
+                </button>
+              </div>
+
+              <div className="camp-def-campos">
+                <label className="auto-campo">
+                  <span>Fecha que se usa</span>
+                  <select className="auto-input" value={f.columna_fecha} onChange={(e) => editar(f.clave, { columna_fecha: e.target.value })}>
+                    {datos.columnas_fecha.map((c) => (
+                      <option key={c.valor} value={c.valor}>
+                        {c.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {f.tipo === "dias" ? (
+                  <>
+                    <label className="auto-campo">
+                      <span>Desde (días)</span>
+                      <input type="number" min={0} max={3650} className="auto-input" value={f.dias_desde ?? 0} onChange={(e) => editar(f.clave, { dias_desde: entero(e.target.value, 0, 3650) })} />
+                    </label>
+                    <label className="auto-campo">
+                      <span>Hasta (días, sin incluir)</span>
+                      <input type="number" min={1} max={3650} className="auto-input" value={f.dias_hasta ?? 1} onChange={(e) => editar(f.clave, { dias_hasta: entero(e.target.value, 1, 3650) })} />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label className="auto-campo">
+                      <span>Fecha de hace (meses)</span>
+                      <input type="number" min={0} max={120} className="auto-input" value={f.meses_atras ?? 0} onChange={(e) => editar(f.clave, { meses_atras: entero(e.target.value, 0, 120) })} />
+                    </label>
+                    <label className="auto-campo">
+                      <span>Día del mes del envío</span>
+                      <input type="number" min={1} max={28} className="auto-input" value={f.dia_envio ?? 1} onChange={(e) => editar(f.clave, { dia_envio: entero(e.target.value, 1, 28) })} />
+                    </label>
+                    <label className="auto-campo">
+                      <span>Hora del envío</span>
+                      <input type="time" className="auto-input" value={f.hora_envio ?? "09:00"} onChange={(e) => editar(f.clave, { hora_envio: e.target.value })} />
+                    </label>
+                  </>
+                )}
+                <label className="auto-campo">
+                  <span>Etapa del vehículo</span>
+                  <select
+                    className="auto-input"
+                    value={f.etapa_orden ?? ""}
+                    disabled={etapas.length === 0}
+                    title={etapas.length === 0 ? "Define las etapas del vehículo para poder elegir una" : undefined}
+                    onChange={(e) => editar(f.clave, { etapa_orden: e.target.value === "" ? null : Number(e.target.value) })}
+                  >
+                    <option value="">Cualquiera</option>
+                    {etapas.map((e) => (
+                      <option key={e.orden} value={e.orden}>
+                        {e.nombre}
+                      </option>
+                    ))}
+                    {f.etapa_orden !== null && !etapas.some((e) => e.orden === f.etapa_orden) && <option value={f.etapa_orden}>Etapa {f.etapa_orden} (ya no existe)</option>}
+                  </select>
+                </label>
+              </div>
+              <p className="rep-ayuda">{describir(f)}</p>
+            </div>
+          ))}
+          {filas.length === 0 && <p className="auto-vacio">Todavía no hay campañas. Agrega la primera.</p>}
+
+          <div className="camp-def-agregar">
+            <button type="button" className="boton-secundario-claro auto-agregar" disabled={filas.length >= 20} onClick={() => cambiar((f) => [...f, { ...NUEVA_DIAS, clave: clave() }])}>
+              Agregar campaña por días
+            </button>
+            <button type="button" className="boton-secundario-claro auto-agregar" disabled={filas.length >= 20} onClick={() => cambiar((f) => [...f, { ...NUEVA_MESES, clave: clave() }])}>
+              Agregar campaña por meses
+            </button>
+          </div>
+        </section>
+
+        <div className="pt-auto-barra">
+          <EstadoGuardado pendiente={sucio} reposo="La hora del cálculo y las campañas se guardan juntas." />
           <button type="button" className="boton-guardar" disabled={!sucio || guardando} onClick={guardar}>
             {guardando ? "Guardando…" : "Guardar y calcular"}
           </button>
         </div>
-        <p className="rep-ayuda">
-          Si una oportunidad cumple las reglas de varias campañas, se queda con la que esté primero en la lista.
-        </p>
-
-        {filas.map((f, i) => (
-          <div key={f.clave} className={`camp-def${f.activa ? "" : " camp-def-apagada"}`}>
-            <div className="camp-def-cab">
-              <span className="camp-def-orden">{i + 1}</span>
-              <input type="text" className="auto-input" maxLength={30} placeholder="Nombre (letras, números y _)" title="Solo letras, números y guion bajo, sin espacios" value={f.nombre} onChange={(e) => editar(f.clave, { nombre: e.target.value.replace(/[^A-Za-z0-9_]/g, "") })} aria-label="Nombre de la campaña" />
-              <select className="auto-input" value={f.tipo} onChange={(e) => cambiarTipo(f.clave, e.target.value as Tipo)} aria-label="Tipo de campaña">
-                <option value="dias">Por días</option>
-                <option value="meses">Por meses</option>
-              </select>
-              <label className="camp-def-activa">
-                <input type="checkbox" checked={f.activa} onChange={(e) => editar(f.clave, { activa: e.target.checked })} /> Activa
-              </label>
-              <button type="button" className="auto-quitar" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>
-                <IconoChevron className="icono-inline icono-arriba" />
-              </button>
-              <button type="button" className="auto-quitar" aria-label="Bajar" disabled={i === filas.length - 1} onClick={() => mover(i, 1)}>
-                <IconoChevron className="icono-inline" />
-              </button>
-              <button type="button" className="auto-quitar" aria-label={`Quitar ${f.nombre || "campaña"}`} onClick={() => cambiar((x) => x.filter((y) => y.clave !== f.clave))}>
-                <IconoXMarca className="icono-inline" />
-              </button>
-            </div>
-
-            <div className="camp-def-campos">
-              <label className="auto-campo">
-                <span>Fecha que se usa</span>
-                <select className="auto-input" value={f.columna_fecha} onChange={(e) => editar(f.clave, { columna_fecha: e.target.value })}>
-                  {datos.columnas_fecha.map((c) => (
-                    <option key={c.valor} value={c.valor}>
-                      {c.etiqueta}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {f.tipo === "dias" ? (
-                <>
-                  <label className="auto-campo">
-                    <span>Desde (días)</span>
-                    <input type="number" min={0} max={3650} className="auto-input" value={f.dias_desde ?? 0} onChange={(e) => editar(f.clave, { dias_desde: entero(e.target.value, 0, 3650) })} />
-                  </label>
-                  <label className="auto-campo">
-                    <span>Hasta (días, sin incluir)</span>
-                    <input type="number" min={1} max={3650} className="auto-input" value={f.dias_hasta ?? 1} onChange={(e) => editar(f.clave, { dias_hasta: entero(e.target.value, 1, 3650) })} />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label className="auto-campo">
-                    <span>Fecha de hace (meses)</span>
-                    <input type="number" min={0} max={120} className="auto-input" value={f.meses_atras ?? 0} onChange={(e) => editar(f.clave, { meses_atras: entero(e.target.value, 0, 120) })} />
-                  </label>
-                  <label className="auto-campo">
-                    <span>Día del mes del envío</span>
-                    <input type="number" min={1} max={28} className="auto-input" value={f.dia_envio ?? 1} onChange={(e) => editar(f.clave, { dia_envio: entero(e.target.value, 1, 28) })} />
-                  </label>
-                  <label className="auto-campo">
-                    <span>Hora del envío</span>
-                    <input type="time" className="auto-input" value={f.hora_envio ?? "09:00"} onChange={(e) => editar(f.clave, { hora_envio: e.target.value })} />
-                  </label>
-                </>
-              )}
-              <label className="auto-campo">
-                <span>Etapa del vehículo</span>
-                <select
-                  className="auto-input"
-                  value={f.etapa_orden ?? ""}
-                  disabled={etapas.length === 0}
-                  title={etapas.length === 0 ? "Define las etapas del vehículo para poder elegir una" : undefined}
-                  onChange={(e) => editar(f.clave, { etapa_orden: e.target.value === "" ? null : Number(e.target.value) })}
-                >
-                  <option value="">Cualquiera</option>
-                  {etapas.map((e) => (
-                    <option key={e.orden} value={e.orden}>
-                      {e.nombre}
-                    </option>
-                  ))}
-                  {f.etapa_orden !== null && !etapas.some((e) => e.orden === f.etapa_orden) && <option value={f.etapa_orden}>Etapa {f.etapa_orden} (ya no existe)</option>}
-                </select>
-              </label>
-            </div>
-            <p className="rep-ayuda">{describir(f)}</p>
-          </div>
-        ))}
-        {filas.length === 0 && <p className="auto-vacio">Todavía no hay campañas. Agrega la primera.</p>}
-
-        <div className="camp-def-agregar">
-          <button type="button" className="boton-secundario-claro auto-agregar" disabled={filas.length >= 20} onClick={() => cambiar((f) => [...f, { ...NUEVA_DIAS, clave: clave() }])}>
-            Agregar campaña por días
-          </button>
-          <button type="button" className="boton-secundario-claro auto-agregar" disabled={filas.length >= 20} onClick={() => cambiar((f) => [...f, { ...NUEVA_MESES, clave: clave() }])}>
-            Agregar campaña por meses
-          </button>
-        </div>
-      </section>
+      </div>
 
       <section className="rep-tarjeta">
         <h3>Probar una fecha</h3>

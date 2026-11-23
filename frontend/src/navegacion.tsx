@@ -7,7 +7,6 @@ import {
   IconoMensaje,
   IconoAutomatizaciones,
   IconoEquipo,
-  IconoReportes,
   IconoBaseDatos,
   IconoTareas,
   IconoChat,
@@ -34,8 +33,8 @@ export const NAVEGACION: Grupo[] = [
         etiqueta: "Sucursales",
         icono: <IconoGrupos />,
         hijos: [
-          { etiqueta: "Nueva", ruta: "/sucursales/nueva" },
           { etiqueta: "Listado", ruta: "/sucursales" },
+          { etiqueta: "Nueva", ruta: "/sucursales/nueva" },
         ],
       },
       {
@@ -68,10 +67,15 @@ export const NAVEGACION_PORTAL: Grupo[] = [
   {
     secciones: [
       { etiqueta: "Inicio", icono: <IconoInicio />, ruta: "/" },
+      { etiqueta: "Leads", icono: <IconoBaseDatos />, ruta: "/base-datos" },
       { etiqueta: "Chat", icono: <IconoChat />, ruta: "/chat" },
-      { etiqueta: "Base de Datos", icono: <IconoBaseDatos />, ruta: "/base-datos" },
       { etiqueta: "Tareas", icono: <IconoTareas />, ruta: "/tareas" },
-      { etiqueta: "Reportes", icono: <IconoReportes />, ruta: "/reportes" },
+    ],
+  },
+  {
+    // Configuración del gerente: el asesor no ve este grupo (GuardiaSucursal lo filtra).
+    titulo: "Administración",
+    secciones: [
       { etiqueta: "Automatizaciones", icono: <IconoAutomatizaciones />, ruta: "/automatizaciones" },
       { etiqueta: "Equipo", icono: <IconoEquipo />, ruta: "/equipo" },
       { etiqueta: "Plantillas", icono: <IconoMensaje />, ruta: "/plantillas" },

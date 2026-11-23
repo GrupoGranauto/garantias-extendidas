@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import Cargador from "../componentes/Cargador";
 import { IconoChat, IconoLlamada } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
+import { nombreCampana } from "../lib/nombres";
 import { colorCampo, iniciales, textoCampo, type CampoValor, type VistaTarjeta } from "../lib/vistaTarjeta";
 
 type Tarjeta = Record<string, unknown> & { id: string };
@@ -34,6 +35,9 @@ type Props = {
 };
 
 const POR_PAGINA = 30;
+
+/** La campaña llega como código (12M_NURTURING): en la tarjeta va su nombre («12 meses»). */
+const legible = (campo: string, texto: string | null) => (texto && campo === "campana" ? nombreCampana(texto) : texto);
 
 type Movimiento = { origen: DropResult["source"]; destino: NonNullable<DropResult["destination"]>; id: string };
 
@@ -76,6 +80,25 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
   }, [base, version]);
 
   useEffect(cargar, [cargar]);
+
+  // El tablero ocupa desde donde empieza hasta el borde inferior de la ventana y tiene un solo desplazamiento (vertical
+  // y horizontal) para todas las columnas; las columnas ya no se desplazan por separado.
+  const tableroRef = useRef<HTMLDivElement>(null);
+  const [alto, setAlto] = useState<number | null>(null);
+  const listo = Boolean(datos && datos.configurado);
+  useLayoutEffect(() => {
+    const el = tableroRef.current;
+    if (!el) return;
+    const medir = () => setAlto(Math.max(360, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 16)));
+    medir();
+    window.addEventListener("resize", medir);
+    const ro = new ResizeObserver(medir);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => {
+      window.removeEventListener("resize", medir);
+      ro.disconnect();
+    };
+  }, [listo]);
 
   async function verMas(columna: Columna) {
     setCargandoMas(columna.id);
@@ -175,7 +198,8 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
   return (
     <>
       <DragDropContext onDragEnd={alSoltar}>
-        <div className="embudo">
+        <div ref={tableroRef} className="embudo" style={alto ? { height: alto } : undefined}>
+          <div className="embudo-filas">
           {datos.etapas.map((col) => (
             <section key={col.id} className="embudo-col" style={{ "--etapa": col.color } as CSSProperties}>
               <header className="embudo-col-cab">
@@ -185,7 +209,7 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
                 </span>
                 {col.fuera_sla > 0 && (
                   <span className="embudo-col-sla" title={`Llevan más de ${col.tiempo_max_horas} h en este estado`}>
-                    {col.fuera_sla} fuera de SLA
+                    {col.fuera_sla.toLocaleString("es-MX")} fuera de tiempo
                   </span>
                 )}
                 <span className="embudo-col-total">{col.total.toLocaleString("es-MX")}</span>
@@ -203,7 +227,7 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
                         col.tiempo_max_horas !== null &&
                         !!t.entro_a_etapa_en &&
                         Date.now() - new Date(String(t.entro_a_etapa_en)).getTime() > col.tiempo_max_horas * 3600000;
-                      const lugar = (n: string | null) => (n ? textoCampo(t[n], campoDe(n)) : null);
+                      const lugar = (n: string | null) => (n ? legible(n, textoCampo(t[n], campoDe(n))) : null);
                       const arriba = [lugar(vista.arriba), lugar(vista.arriba_extra)].filter(Boolean).join(", ");
                       const esquina = lugar(vista.esquina);
                       const subtitulo = lugar(vista.subtitulo);
@@ -230,7 +254,11 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
                               {(arriba || esquina) && (
                                 <div className="embudo-tarjeta-fila">
                                   <span className="embudo-tarjeta-arriba">{arriba}</span>
-                                  {esquina && <span className="embudo-tarjeta-esquina">{esquina}</span>}
+                                  {esquina && (
+                                    <span className="embudo-tarjeta-esquina" title={campoDe(vista.esquina)?.nombre_visible}>
+                                      {esquina}
+                                    </span>
+                                  )}
                                 </div>
                               )}
                               {subtitulo && <span className="embudo-tarjeta-linea">{subtitulo}</span>}
@@ -238,14 +266,17 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
                               {detalle && <span className="embudo-tarjeta-linea">{detalle}</span>}
                               <div className="embudo-tarjeta-etiquetas">
                                   {vista.etiquetas.map((e) => {
-                                    const texto = textoCampo(t[e], campoDe(e));
+                                    const texto = legible(e, textoCampo(t[e], campoDe(e)));
                                     if (!texto) return null;
                                     const color = colorCampo(t[e], campoDe(e));
+                                    // El VIN es un dato de consulta, no una etiqueta: va en texto tenue, sin fondo.
+                                    const esVin = e === "vin";
                                     return (
                                       <span
                                         key={e}
-                                        className={`embudo-mini${color ? " embudo-mini-color" : ""}`}
+                                        className={`embudo-mini${color ? " embudo-mini-color" : ""}${esVin ? " embudo-mini-vin" : ""}`}
                                         style={color ? ({ "--chip": color } as CSSProperties) : undefined}
+                                        title={campoDe(e)?.nombre_visible}
                                       >
                                         {texto}
                                       </span>
@@ -306,6 +337,7 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
               </Droppable>
             </section>
           ))}
+          </div>
         </div>
       </DragDropContext>
 

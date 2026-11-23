@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import { IconoBuscar, IconoMas, IconoRecargar, IconoXMarca } from "../componentes/Iconos";
 import ModalConfirmar from "../componentes/ModalConfirmar";
 import { apiFetch } from "../lib/api";
+import { nombreCampana, nombreIdioma } from "../lib/nombres";
 import { usePortal } from "./PortalProvider";
 import ReglasPlantilla, { resumenReglas, type CatalogoReglas, type Reglas } from "./ReglasPlantilla";
 
@@ -44,6 +46,18 @@ const PASTILLA_ESTADO: Record<Estado, string> = {
   deshabilitada: "neutral",
 };
 
+// Orden de los filtros por estado; solo se pintan los que hay.
+const ORDEN_ESTADOS: Estado[] = ["aprobada", "pendiente", "borrador", "rechazada", "pausada", "deshabilitada"];
+
+const GRUPO_GENERAL = "__general";
+
+type Grupo = { clave: string; titulo: string; nota: string | null; filas: Plantilla[]; orden: number[] };
+
+/** Minúsculas y sin acentos, para que «poliza» encuentre «Póliza». */
+function normalizar(texto: string): string {
+  return texto.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
 /**
  * Plantillas de WhatsApp de esta sucursal. Vive en el portal de la sucursal, no en el panel de plataforma. Con CRM, el admin
  * define además a quién se le puede mandar cada una en un masivo (campaña, estado del lead, resultado, etapa del vehículo).
@@ -61,6 +75,9 @@ export default function PlantillasListado() {
   // A quién se manda cada plantilla en un masivo. Solo si el grupo tiene CRM y quien entra es admin; si no, no se muestra.
   const [reglas, setReglas] = useState<{ catalogo: CatalogoReglas; reglas: Record<string, Reglas> } | null>(null);
   const [editandoReglas, setEditandoReglas] = useState<Plantilla | null>(null);
+  // Solo de presentación: búsqueda y filtro por estado en el navegador, sin tocar lo que llega de la API.
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<Estado | null>(null);
 
   useEffect(() => {
     apiFetch<{ catalogo: CatalogoReglas; reglas: Record<string, Reglas> }>(`/api/admin/sucursales/${sucursalId}/crm/masivos/reglas`)
@@ -127,31 +144,104 @@ export default function PlantillasListado() {
     }
   }
 
+  const visibles = useMemo(() => {
+    if (!plantillas) return [];
+    const q = normalizar(busqueda.trim());
+    return plantillas.filter(
+      (p) =>
+        (!filtroEstado || p.estado === filtroEstado) &&
+        (!q || normalizar(p.nombre).includes(q) || p.nombre_tecnico.toLowerCase().includes(q)),
+    );
+  }, [plantillas, busqueda, filtroEstado]);
+
+  const conteoEstados = useMemo(() => {
+    const conteo = new Map<Estado, number>();
+    for (const p of plantillas ?? []) conteo.set(p.estado, (conteo.get(p.estado) ?? 0) + 1);
+    return ORDEN_ESTADOS.filter((e) => conteo.has(e)).map((e) => ({ estado: e, total: conteo.get(e)! }));
+  }, [plantillas]);
+
+  // Si todas están en el mismo idioma, no se repite en cada fila: se dice una vez arriba de la tabla.
+  const idiomas = new Set((plantillas ?? []).map((p) => p.idioma));
+  const idiomaUnico = idiomas.size === 1 ? [...idiomas][0] : null;
+
+  // Con reglas, las filas se agrupan por campaña (según «A quién se manda»); las generales van al final.
+  const grupos = useMemo<Grupo[]>(() => {
+    if (!reglas) return [{ clave: "todas", titulo: "", nota: null, filas: visibles, orden: [] }];
+    const catalogo = reglas.catalogo.campanas;
+    const posicion = (valor: string) => {
+      const i = catalogo.findIndex((o) => o.valor === valor);
+      return i === -1 ? catalogo.length : i;
+    };
+    const mapa = new Map<string, Grupo>();
+    for (const p of visibles) {
+      const campanas = [...(reglas.reglas[p.id]?.campanas ?? [])].sort((a, b) => posicion(a) - posicion(b));
+      const clave = campanas.length > 0 ? campanas.join("|") : GRUPO_GENERAL;
+      let grupo = mapa.get(clave);
+      if (!grupo) {
+        grupo =
+          campanas.length > 0
+            ? {
+                clave,
+                titulo: campanas.map((v) => catalogo.find((o) => o.valor === v)?.etiqueta ?? nombreCampana(v)).join(", "),
+                nota: null,
+                filas: [],
+                orden: campanas.map(posicion),
+              }
+            : { clave, titulo: "Generales", nota: "Sirven para cualquier campaña", filas: [], orden: [Number.MAX_SAFE_INTEGER] };
+        mapa.set(clave, grupo);
+      }
+      grupo.filas.push(p);
+    }
+    return [...mapa.values()].sort((a, b) => {
+      for (let i = 0; i < Math.min(a.orden.length, b.orden.length); i++) if (a.orden[i] !== b.orden[i]) return a.orden[i] - b.orden[i];
+      return a.orden.length - b.orden.length;
+    });
+  }, [visibles, reglas]);
+
+  const columnas = 4 + (idiomaUnico ? 0 : 1) + (reglas ? 1 : 0);
+  const hayFiltros = busqueda.trim() !== "" || filtroEstado !== null;
+
+  function quitarFiltros() {
+    setBusqueda("");
+    setFiltroEstado(null);
+  }
+
+  const textoTotal = plantillas
+    ? hayFiltros
+      ? `${visibles.length} de ${plantillas.length}`
+      : `${plantillas.length} ${plantillas.length === 1 ? "plantilla" : "plantillas"}`
+    : "";
+
   return (
-    <div className="pagina-formulario">
-      <header className="pagina-cabecera">
-        <div>
-          <h1>Plantillas</h1>
-          <p>Plantillas de mensaje de WhatsApp. Meta las revisa antes de poder usarlas para iniciar conversación.</p>
-        </div>
-        <div className="pagina-acciones">
-          <button type="button" className="boton-tenue" onClick={sincronizar} disabled={sincronizando}>
-            {sincronizando ? "Sincronizando…" : "Sincronizar con Meta"}
+    <div className="pagina-formulario pt-plantillas">
+      <div className="pt-barra">
+        <p className="pt-descripcion">Mensajes de WhatsApp que Meta revisa y aprueba. Solo con ellos puedes escribirle primero a un cliente.</p>
+        <div className="pt-barra-acciones">
+          <button
+            type="button"
+            className="boton-secundario-claro"
+            onClick={sincronizar}
+            disabled={sincronizando}
+            title="Trae de Meta el estado de aprobación de cada plantilla y las que se hayan dado de alta allá"
+          >
+            <IconoRecargar className={sincronizando ? "pt-girando" : undefined} />
+            {sincronizando ? "Actualizando…" : "Actualizar desde Meta"}
           </button>
           <Link to="/plantillas/nueva" className="boton-guardar">
+            <IconoMas />
             Nueva plantilla
           </Link>
         </div>
-      </header>
+      </div>
 
       {avisoSync && (
-        <div className="aviso-formulario">
+        <div className="aviso-formulario pt-aviso">
           <Alerta tipo="ok">{avisoSync}</Alerta>
         </div>
       )}
 
       {error && (
-        <div className="aviso-formulario">
+        <div className="aviso-formulario pt-aviso">
           <Alerta tipo="error">{error}</Alerta>
         </div>
       )}
@@ -159,82 +249,167 @@ export default function PlantillasListado() {
       {!plantillas && !error && <Cargador />}
 
       {plantillas && plantillas.length === 0 && (
-        <div className="marcador">
+        <div className="marcador pt-vacio">
           <strong>Todavía no hay plantillas</strong>
-          <span>Da de alta la primera desde "Nueva plantilla".</span>
+          <span>Da de alta la primera con «Nueva plantilla», o trae las que ya tengas en Meta con «Actualizar desde Meta».</span>
         </div>
       )}
 
       {plantillas && plantillas.length > 0 && (
-        <div className="tabla-envoltura">
-          <table className="tabla">
+        <div className="pt-filtros">
+          <label className="tabla-buscar pt-buscar">
+            <IconoBuscar />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar por nombre"
+              aria-label="Buscar plantilla por nombre"
+            />
+            {busqueda && (
+              <button type="button" className="tabla-buscar-limpiar" onClick={() => setBusqueda("")} aria-label="Borrar búsqueda">
+                <IconoXMarca />
+              </button>
+            )}
+          </label>
+
+          {conteoEstados.length > 1 && (
+            <div className="pt-chips" role="group" aria-label="Filtrar por estado">
+              <button
+                type="button"
+                className={`pt-chip${filtroEstado === null ? " pt-chip-activo" : ""}`}
+                aria-pressed={filtroEstado === null}
+                onClick={() => setFiltroEstado(null)}
+              >
+                Todas <span className="pt-chip-total">{plantillas.length}</span>
+              </button>
+              {conteoEstados.map(({ estado, total }) => (
+                <button
+                  key={estado}
+                  type="button"
+                  className={`pt-chip${filtroEstado === estado ? " pt-chip-activo" : ""}`}
+                  aria-pressed={filtroEstado === estado}
+                  onClick={() => setFiltroEstado(filtroEstado === estado ? null : estado)}
+                >
+                  {ETIQUETA_ESTADO[estado]} <span className="pt-chip-total">{total}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <span className="pt-total">
+            {textoTotal}
+            {idiomaUnico && <> · todas en {nombreIdioma(idiomaUnico)}</>}
+          </span>
+        </div>
+      )}
+
+      {plantillas && plantillas.length > 0 && visibles.length === 0 && (
+        <div className="marcador pt-vacio">
+          <strong>Ninguna plantilla coincide</strong>
+          <span>Prueba con otro nombre o quita el filtro de estado.</span>
+          <button type="button" className="boton-tenue" onClick={quitarFiltros}>
+            Quitar filtros
+          </button>
+        </div>
+      )}
+
+      {plantillas && visibles.length > 0 && (
+        <div className="tabla-envoltura pt-envoltura">
+          <table className="tabla pt-tabla">
             <thead>
               <tr>
-                <th>Nombre</th>
-                <th>Idioma</th>
+                <th className="pt-col-nombre">Nombre</th>
+                {!idiomaUnico && <th>Idioma</th>}
                 <th>Categoría</th>
                 <th>Estado</th>
                 {reglas && <th>A quién se manda</th>}
-                <th>Acciones</th>
+                <th className="pt-col-acciones">
+                  <span className="pt-oculto">Acciones</span>
+                </th>
               </tr>
             </thead>
-            <tbody>
-              {plantillas.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    {p.nombre}
-                    <div className="campo-ayuda">
-                      <code>{p.nombre_tecnico}</code>
-                    </div>
-                  </td>
-                  <td>{p.idioma}</td>
-                  <td>{ETIQUETA_CATEGORIA[p.categoria]}</td>
-                  <td>
-                    <span className={`pastilla pastilla-${PASTILLA_ESTADO[p.estado]}`}>{ETIQUETA_ESTADO[p.estado]}</span>
-                    {p.estado === "rechazada" && p.motivo_rechazo && (
-                      <p className="campo-ayuda">{p.motivo_rechazo}</p>
+            {grupos.map((g) => (
+              <tbody key={g.clave}>
+                {g.titulo && (
+                  <tr className="pt-grupo">
+                    <th colSpan={columnas} scope="colgroup">
+                      <span className="pt-grupo-titulo">{g.titulo}</span>
+                      <span className="pt-grupo-total">{g.filas.length}</span>
+                      {g.nota && <span className="pt-grupo-nota">{g.nota}</span>}
+                    </th>
+                  </tr>
+                )}
+                {g.filas.map((p) => (
+                  <tr key={p.id}>
+                    <td className="pt-nombre">
+                      <span className="pt-nombre-visible">{p.nombre}</span>
+                      <code className="pt-nombre-tecnico" title="Nombre con el que está dada de alta en Meta">
+                        {p.nombre_tecnico}
+                      </code>
+                    </td>
+                    {!idiomaUnico && <td className="pt-secundario">{nombreIdioma(p.idioma)}</td>}
+                    <td className="pt-secundario">{ETIQUETA_CATEGORIA[p.categoria]}</td>
+                    <td className="pt-estado">
+                      <span className={`pastilla pastilla-${PASTILLA_ESTADO[p.estado]}`}>{ETIQUETA_ESTADO[p.estado]}</span>
+                      {p.estado === "rechazada" && p.motivo_rechazo && <p className="pt-motivo">{p.motivo_rechazo}</p>}
+                    </td>
+                    {reglas && (
+                      <td className="pt-celda-reglas">
+                        {/* La campaña ya va en el encabezado del grupo; aquí solo el resto de las condiciones */}
+                        {resumenReglas(reglas.reglas[p.id], reglas.catalogo, { sinCampana: true })}
+                      </td>
                     )}
-                  </td>
-                  {reglas && <td className="plantilla-reglas">{resumenReglas(reglas.reglas[p.id], reglas.catalogo)}</td>}
-                  <td>
-                    <div className="celda-acciones">
-                      {(p.estado === "borrador" || p.estado === "rechazada") && (
-                        <>
-                          <Link to={`/plantillas/${p.id}/editar`} className="boton-tenue">
-                            Editar
+                    <td className="pt-acciones">
+                      <div className="pt-acciones-fila">
+                        {(p.estado === "borrador" || p.estado === "rechazada") && (
+                          <>
+                            <Link to={`/plantillas/${p.id}/editar`} className="boton-tenue">
+                              Editar
+                            </Link>
+                            <button
+                              type="button"
+                              className="boton-tenue"
+                              onClick={() => enviarARevision(p)}
+                              disabled={enviandoId === p.id}
+                            >
+                              {enviandoId === p.id ? "Enviando…" : "Enviar a revisión"}
+                            </button>
+                          </>
+                        )}
+                        {p.estado === "aprobada" && (
+                          <Link
+                            to={`/plantillas/${p.id}/editar`}
+                            className="boton-tenue"
+                            title="Ver la plantilla y ligar sus variables a datos del lead"
+                          >
+                            Ver y ligar variables
                           </Link>
+                        )}
+                        {reglas && (
                           <button
                             type="button"
                             className="boton-tenue"
-                            onClick={() => enviarARevision(p)}
-                            disabled={enviandoId === p.id}
+                            onClick={() => setEditandoReglas(p)}
+                            title="Elegir a qué leads se les puede mandar en un envío masivo"
                           >
-                            {enviandoId === p.id ? "Enviando…" : "Enviar a revisión"}
+                            A quién
                           </button>
-                        </>
-                      )}
-                      {p.estado === "aprobada" && (
-                        <Link to={`/plantillas/${p.id}/editar`} className="boton-tenue">
-                          Variables
-                        </Link>
-                      )}
-                      {reglas && (
-                        <button type="button" className="boton-tenue" onClick={() => setEditandoReglas(p)}>
-                          A quién
+                        )}
+                        <button
+                          type="button"
+                          className="boton-tenue boton-peligro pt-eliminar"
+                          onClick={() => setPorEliminar(p)}
+                          aria-label={`Eliminar «${p.nombre}»`}
+                        >
+                          Eliminar
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="boton-tenue boton-peligro"
-                        onClick={() => setPorEliminar(p)}
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
           </table>
         </div>
       )}

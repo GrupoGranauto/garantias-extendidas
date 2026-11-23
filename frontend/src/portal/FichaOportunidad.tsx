@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
-import { IconoCheck, IconoReloj, IconoXMarca } from "../componentes/Iconos";
+import BotonCopiar from "../componentes/BotonCopiar";
+import { IconoCheck, IconoLlamada, IconoReloj, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { textoResultado } from "../lib/resultadoBdc";
+import WhatsAppFicha from "./WhatsAppFicha";
 import GestionBdc, { FECHA_HORA_MAX, RESPUESTA_CON_PROXIMO, aLocal, proximoDesdeLocal, type Gestion } from "./GestionBdc";
 
 type Entrada = { tipo: string; titulo: string; detalle: Record<string, unknown> | null; autor: string | null; creado_en: string };
@@ -315,6 +317,15 @@ export default function FichaOportunidad({ sucursalId, oportunidadId, onCerrar, 
   const [km, setKm] = useState("");
   const [emision, setEmision] = useState<Record<string, string>>({});
 
+  // Como la tarjeta de un lead en un CRM: a la izquierda sus datos por pestañas; a la derecha el historial
+  // con las acciones al pie. Las pestañas solo esconden (hidden): lo que se esté capturando no se pierde.
+  const [pestana, setPestana] = useState<"gestion" | "datos" | "venta" | "campanas">("gestion");
+  const [accionPie, setAccionPie] = useState<"llamada" | "nota" | "whatsapp">("llamada");
+  // El chat se monta la primera vez que se abre su pestaña (y se queda): así no abre conexiones si no se usa.
+  const [whatsappVisto, setWhatsappVisto] = useState(false);
+  // El pie de WhatsApp: la caja para escribir se pinta ahí (el hilo va arriba, donde está el historial).
+  const [pieWhatsapp, setPieWhatsapp] = useState<HTMLDivElement | null>(null);
+
   const base = `/api/admin/sucursales/${sucursalId}/crm/oportunidades/${oportunidadId}`;
 
   // Solo un administrador puede quitar un «no contactar» (corrección de captura).
@@ -344,7 +355,8 @@ export default function FichaOportunidad({ sucursalId, oportunidadId, onCerrar, 
   useEffect(() => cargar(), [cargar]);
 
   useEffect(() => {
-    const alTeclear = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    // Con un diálogo abierto encima (por ejemplo, mandar una plantilla), Escape no cierra la ficha.
+    const alTeclear = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".modal-fondo") && onCerrar();
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
   }, [onCerrar]);
@@ -456,16 +468,48 @@ export default function FichaOportunidad({ sucursalId, oportunidadId, onCerrar, 
     );
   }
 
+  const resultadoActual = ficha?.resultado.opciones.find((o) => o.valor === ficha.resultado.actual);
+  const telefono = op?.telefono_principal ? String(op.telefono_principal) : "";
+  const vehiculo = op ? [op.linea, op.version_vehiculo, op.anio_vin].filter(Boolean).map(String).join(" ") : "";
+  const PESTANAS: { clave: typeof pestana; texto: string; n?: number }[] = [
+    { clave: "gestion", texto: "Gestión" },
+    { clave: "datos", texto: "Datos" },
+    { clave: "venta", texto: "Venta" },
+    { clave: "campanas", texto: "Campañas", n: ficha?.campanas.length },
+  ];
+
   return (
     <div className="ficha-fondo" onClick={onCerrar}>
-      <aside className="ficha" role="dialog" aria-modal="true" aria-label="Ficha de la oportunidad" onClick={(e) => e.stopPropagation()}>
-        <header className="ficha-cab">
-          <div>
+      <aside className="ficha fx" role="dialog" aria-modal="true" aria-label="Ficha de la oportunidad" onClick={(e) => e.stopPropagation()}>
+        <header className="ficha-cab fx-cab">
+          <div className="fx-cab-datos">
             <h2>{op ? String(op.cliente ?? "Sin nombre") : "Oportunidad"}</h2>
             {op && (
-              <p className="ficha-sub">
-                {[op.etapa_embudo, op.estado_contacto, op.ejecutivo].filter(Boolean).map(String).join(" · ")}
-              </p>
+              <div className="fx-cab-etiquetas">
+                {Boolean(op.etapa_embudo) && <span className="fx-etiqueta fx-etiqueta-fuerte">{String(op.etapa_embudo)}</span>}
+                {Boolean(op.estado_contacto) && <span className="fx-etiqueta">{String(op.estado_contacto)}</span>}
+                {Boolean(op.campana) && <span className="fx-etiqueta">{nombreCampana(String(op.campana))}</span>}
+                {Boolean(op.ejecutivo) && <span className="fx-cab-ejecutivo">{String(op.ejecutivo)}</span>}
+              </div>
+            )}
+            {op && (
+              <div className="fx-contacto">
+                {telefono ? (
+                  <span className="fx-tel">
+                    <a href={`tel:${telefono}`} title="Llamar">
+                      <IconoLlamada />
+                      {telefono}
+                    </a>
+                    <BotonCopiar texto={telefono} />
+                  </span>
+                ) : (
+                  <span className="fx-sin-dato">Sin teléfono</span>
+                )}
+                {Boolean(op.correo) && <span>{String(op.correo)}</span>}
+                {vehiculo && <span>{vehiculo}</span>}
+                {Boolean(op.vin) && <span className="fx-vin">{String(op.vin)}</span>}
+                {Boolean(op.agencia) && <span>{String(op.agencia)}</span>}
+              </div>
             )}
           </div>
           <button type="button" className="ficha-cerrar" aria-label="Cerrar" onClick={onCerrar}>
@@ -475,400 +519,510 @@ export default function FichaOportunidad({ sucursalId, oportunidadId, onCerrar, 
 
         {error && <Alerta tipo="error">{error}</Alerta>}
         {!ficha && !error && <Cargador />}
+        {ficha && aviso && (
+          <div className="fx-aviso">
+            <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
+          </div>
+        )}
 
         {ficha && op && (
-          <div className="ficha-cuerpo">
-            {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
+          <div className="ficha-cuerpo fx-cuerpo">
+            {/* ---------- Izquierda: resultado y datos por pestañas ---------- */}
+            <div className="fx-izq">
+              <section className="fx-resultado">
+                <span className="fx-titulo">Resultado BDC</span>
+                <div className="ficha-resultado">
+                  <span className="ficha-resultado-punto" style={{ background: resultadoActual?.color }} aria-hidden="true" />
+                  <select
+                    className="auto-input"
+                    value={ficha.resultado.actual}
+                    disabled={enviando}
+                    aria-label="Resultado BDC"
+                    onChange={(e) => accion("resultado", "PUT", { resultado: e.target.value }, "Resultado guardado.")}
+                  >
+                    {ESTADOS_RESULTADO.map(([estado, nombre]) => (
+                      <optgroup key={estado} label={nombre}>
+                        {ficha.resultado.opciones
+                          .filter((o) => o.estado === estado)
+                          .map((o) => (
+                            <option key={o.valor} value={o.valor}>
+                              {textoResultado(o.valor)}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+                <p className="ficha-ayuda">Al cambiarlo, el lead pasa al estado que le corresponde (por ejemplo, «Precio fuera de presupuesto» lo pasa a Perdido con ese motivo).</p>
+              </section>
 
-            {ficha.gestion.valores.respuesta_por_clasificar && (
-              <section className="ficha-sec ficha-clasificar">
-                <h3>Respuesta por clasificar</h3>
-                <p className="ficha-ayuda">El cliente respondió por WhatsApp. ¿Quién respondió?</p>
-                <div className="ficha-botones">
-                  {ficha.gestion.catalogos.clasificacion_respuesta.map((o) => (
+              <nav className="fx-pestanas" role="tablist" aria-label="Secciones de la ficha">
+                {PESTANAS.map((t) => (
+                  <button
+                    key={t.clave}
+                    type="button"
+                    role="tab"
+                    id={`fx-tab-${t.clave}`}
+                    aria-controls={`fx-panel-${t.clave}`}
+                    aria-selected={pestana === t.clave}
+                    className={`fx-pestana${pestana === t.clave ? " fx-pestana-activa" : ""}`}
+                    onClick={() => setPestana(t.clave)}
+                  >
+                    {t.texto}
+                    {t.n ? <span className="fx-pestana-n">{t.n}</span> : null}
+                  </button>
+                ))}
+              </nav>
+
+              <div className="fx-panel" role="tabpanel" id="fx-panel-gestion" aria-labelledby="fx-tab-gestion" hidden={pestana !== "gestion"}>
+                <GestionBdc
+                  key={JSON.stringify(ficha.gestion.valores)}
+                  gestion={ficha.gestion}
+                  enviando={enviando}
+                  guardar={(valores, exito) => accion("gestion", "PUT", valores, exito, undefined, true)}
+                  noContactar={(canal) => accion("no-contactar", "PUT", { canal }, "Registrado: no contactar.")}
+                  quitarNoContactar={(motivo) =>
+                    accion("no-contactar", "DELETE", { motivo }, ficha.gestion.valores.no_contactar ? "Se quitó «no contactar»." : "Se quitó «Baja» de este lead.")
+                  }
+                  // La vista trae el estado de contacto con su etiqueta.
+                  leadEnBaja={op.estado_contacto === "Baja"}
+                  esAdmin={esAdmin}
+                  avisar={(texto) => setAviso({ tipo: "error", texto })}
+                />
+              </div>
+
+              <div className="fx-panel" role="tabpanel" id="fx-panel-datos" aria-labelledby="fx-tab-datos" hidden={pestana !== "datos"}>
+                <section className="ficha-sec">
+                  <h3>Datos del cliente y del vehículo</h3>
+                  <dl className="ficha-datos">
+                    {DATOS.filter((c) => c in op).map((c) => (
+                      <div key={c}>
+                        <dt>{eti[c] ?? c}</dt>
+                        <dd>
+                          {c === "kilometraje" ? (
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              className="auto-input ficha-km"
+                              placeholder="Capturar km"
+                              maxLength={9}
+                              value={km}
+                              disabled={enviando}
+                              onChange={(e) => setKm(e.target.value.replace(/[^\d]/g, ""))}
+                              onBlur={guardarKm}
+                              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                              aria-label="Kilometraje"
+                            />
+                          ) : (
+                            formato(op[c])
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              </div>
+
+              <div className="fx-panel" role="tabpanel" id="fx-panel-venta" aria-labelledby="fx-tab-venta" hidden={pestana !== "venta"}>
+                {ficha.emision && (
+                  <section className="ficha-sec">
+                    <h3>Datos para emitir</h3>
+                    {(() => {
+                      const c = ficha.emision.completitud;
+                      const s = SEMAFORO[c.semaforo];
+                      const faltanAqui = c.faltan.filter((f) => !f.capturable);
+                      return (
+                        <>
+                          <div className={`ficha-semaforo ${s.clase}`} role="status">
+                            {c.semaforo === "verde" ? <IconoCheck className="icono-inline" /> : c.semaforo === "ambar" ? <IconoReloj className="icono-inline" /> : <IconoXMarca className="icono-inline" />}
+                            <strong>{s.texto}</strong>
+                            <span>
+                              {c.completos} de {c.total} datos
+                            </span>
+                          </div>
+                          {c.bloqueos.map((b) => (
+                            <p key={b} className="ficha-ayuda ficha-ayuda-alerta">
+                              {b}
+                            </p>
+                          ))}
+                          {faltanAqui.length > 0 && (
+                            <p className="ficha-ayuda">Faltan en la ficha del cliente: {faltanAqui.map((f) => f.etiqueta.toLowerCase()).join(", ")}.</p>
+                          )}
+                        </>
+                      );
+                    })()}
+                    {GRUPOS_EMISION.map((g) => (
+                      <div key={g.titulo} className="ficha-grupo">
+                        <h4>{g.titulo}</h4>
+                        <div className="ficha-datos">
+                          {g.campos
+                            // El plazo de MSI solo aplica si paga a meses sin intereses («Financiado» en el portal de Assurant).
+                            .filter((c) => c.campo !== "msi_meses" || emision.metodo_pago === "financiado")
+                            .map((c) => {
+                              const opciones = opcionesDe(c.lista, ficha.emision!.opciones);
+                              const valor = emision[c.campo] ?? "";
+                              const poner = (v: string) =>
+                                setEmision((prev) => ({ ...prev, [c.campo]: v, ...(c.campo === "metodo_pago" && v !== "financiado" ? { msi_meses: "" } : {}) }));
+                              return (
+                                <label key={c.campo} className={`ficha-campo${c.ancho ? " ficha-campo-ancho" : ""}`}>
+                                  <span>{c.etiqueta}</span>
+                                  {opciones ? (
+                                    <select className="auto-input" value={valor} disabled={enviando} onChange={(e) => poner(e.target.value)}>
+                                      <option value="">Elegir</option>
+                                      {/* Un valor guardado que ya no está en la lista se conserva visible. */}
+                                      {valor && !opciones.some((o) => o.valor === valor) && <option value={valor}>{valor}</option>}
+                                      {opciones.map((o) => (
+                                        <option key={o.valor} value={o.valor}>
+                                          {o.texto}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      className="auto-input"
+                                      inputMode={c.campo === "valor_factura" ? "decimal" : c.numerico ? "numeric" : undefined}
+                                      maxLength={c.max}
+                                      placeholder={c.ayuda}
+                                      value={valor}
+                                      disabled={enviando}
+                                      onChange={(e) => poner(e.target.value)}
+                                    />
+                                  )}
+                                </label>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    ))}
+                    <p className="ficha-ayuda">
+                      <strong>Vendedor:</strong> {ficha.emision.datos.vendedor ?? "sin ejecutivo asignado"} (el ejecutivo asignado al lead)
+                    </p>
+                    {ficha.emision.datos.direccion && <p className="ficha-ayuda">Dirección anterior (texto libre): {ficha.emision.datos.direccion}</p>}
+                    {ficha.emision.completitud.producto && (
+                      <p className="ficha-ayuda">
+                        <strong>Producto:</strong> {ficha.emision.completitud.producto.nombre}
+                        {ficha.emision.completitud.producto.cobertura &&
+                          `. Cobertura del ${formato(ficha.emision.completitud.producto.cobertura.inicio)} al ${formato(ficha.emision.completitud.producto.cobertura.fin)}`}
+                        .
+                      </p>
+                    )}
                     <button
-                      key={o.clave}
                       type="button"
                       className="boton-secundario-claro"
                       disabled={enviando}
-                      onClick={() => {
-                        // «Pide baja» es definitivo: la persona deja de recibir mensajes y no se puede quitar.
-                        if (o.clave === "BAJA" && !window.confirm("¿Confirmas que pidió no recibir más mensajes? No se puede deshacer.")) return;
-                        accion("clasificacion", "PUT", { clasificacion: o.clave }, "Respuesta clasificada.");
-                      }}
+                      onClick={() => accion("datos-emision", "PUT", Object.fromEntries(CAMPOS_EMISION.map((c) => [c.campo, (emision[c.campo] ?? "").trim() || null])), "Datos para emitir guardados.")}
                     >
-                      {o.etiqueta}
+                      Guardar datos
                     </button>
-                  ))}
-                </div>
-              </section>
-            )}
+                    <p className="ficha-ayuda">
+                      Son los que pide el portal de Assurant ({ficha.emision.opciones.nombre}). La orden de pago le llega al cliente por correo y su liga dura{" "}
+                      {ficha.emision.opciones.liga_pago_horas} h.
+                    </p>
+                  </section>
+                )}
 
-            <section className="ficha-sec">
-              <h3>Resultado BDC</h3>
-              <div className="ficha-resultado">
-                <span
-                  className="ficha-resultado-punto"
-                  style={{ background: ficha.resultado.opciones.find((o) => o.valor === ficha.resultado.actual)?.color }}
-                  aria-hidden="true"
-                />
-                <select
-                  className="auto-input"
-                  value={ficha.resultado.actual}
-                  disabled={enviando}
-                  aria-label="Resultado BDC"
-                  onChange={(e) => accion("resultado", "PUT", { resultado: e.target.value }, "Resultado guardado.")}
-                >
-                  {ESTADOS_RESULTADO.map(([estado, nombre]) => (
-                    <optgroup key={estado} label={nombre}>
-                      {ficha.resultado.opciones
-                        .filter((o) => o.estado === estado)
-                        .map((o) => (
-                          <option key={o.valor} value={o.valor}>
-                            {textoResultado(o.valor)}
+                <section className="ficha-sec">
+                  <h3>Contrato</h3>
+                  {ficha.exigir_evidencia_venta && (
+                    <p className="ficha-ayuda">Para marcar la venta se necesita llegar a «Certificado entregado»: una venta es pago y certificado, no interés.</p>
+                  )}
+                  <div className="ficha-fila">
+                    <select className="auto-input" value={estadoContrato} onChange={(e) => setEstadoContrato(e.target.value)} aria-label="Estado del contrato">
+                      {ficha.estados_contrato.map((e) => (
+                        <option key={e} value={e}>
+                          {ETIQUETA_CONTRATO[e] ?? e}
+                        </option>
+                      ))}
+                    </select>
+                    <input type="text" className="auto-input" placeholder="Folio" maxLength={60} value={folio} onChange={(e) => setFolio(e.target.value)} />
+                  </div>
+                  <button
+                    type="button"
+                    className="boton-secundario-claro"
+                    disabled={enviando}
+                    onClick={() => accion("contrato", "PUT", { estado: estadoContrato, folio: folio.trim() || null }, "Contrato guardado.")}
+                  >
+                    Guardar contrato
+                  </button>
+                </section>
+              </div>
+
+              <div className="fx-panel" role="tabpanel" id="fx-panel-campanas" aria-labelledby="fx-tab-campanas" hidden={pestana !== "campanas"}>
+                <section className="ficha-sec">
+                  <h3>Campañas</h3>
+                  {ficha.campanas.length === 0 && <p className="ficha-ayuda">Este vehículo todavía no ha estado en una campaña.</p>}
+                  <ol className="ficha-campanas">
+                    {ficha.campanas.map((p) => {
+                      const abierta = !p.cerrada_en;
+                      const color = ficha.resultado.opciones.find((o) => o.valor === p.resultado_bdc)?.color;
+                      const primer = p.primer_contacto_en ? diasCalendario(p.abierta_en, p.primer_contacto_en) : null;
+                      return (
+                        <li key={p.id} className={`ficha-campana${abierta ? " ficha-campana-abierta" : ""}`} title={`ID ${p.clave}`}>
+                          <div className="ficha-campana-cab">
+                            <strong>{nombreCampana(p.campana)}</strong>
+                            {p.fase_campana && <span className="ficha-campana-fase">{textoFase(p.fase_campana)}</span>}
+                            <span className={`ficha-campana-chip${abierta ? " ficha-campana-chip-abierta" : ""}`}>{abierta ? "En curso" : "Cerrada"}</span>
+                          </div>
+                          <small className="ficha-campana-fechas">
+                            {formato(p.abierta_en)} – {abierta ? "hoy" : formato(p.cerrada_en)} · {textoDias(diasEntre(p.abierta_en, p.cerrada_en))}
+                          </small>
+                          <dl className="ficha-campana-datos">
+                            <div>
+                              <dt>Resultado BDC</dt>
+                              <dd>
+                                <span className="ficha-resultado-punto" style={{ background: color }} aria-hidden="true" />
+                                {p.resultado_bdc ? textoResultado(p.resultado_bdc) : "—"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Estado del lead</dt>
+                              <dd>{p.estado ?? "—"}</dd>
+                            </div>
+                            <div>
+                              <dt>Ejecutivo</dt>
+                              <dd>{p.ejecutivo ?? "—"}</dd>
+                            </div>
+                            <div>
+                              <dt>Primer contacto</dt>
+                              <dd>{primer === null ? "Sin contacto efectivo" : primer === 0 ? "El mismo día" : primer === 1 ? "Al día siguiente" : `A los ${primer} días`}</dd>
+                            </div>
+                          </dl>
+                          <div className="ficha-campana-conteos">
+                            <span>{cuenta(p.llamadas, "llamada", "llamadas")}</span>
+                            <span>{cuenta(p.whatsapp, "WhatsApp", "WhatsApp")}</span>
+                            <span>{cuenta(p.masivos, "masivo", "masivos")}</span>
+                            <span>{cuenta(p.respuestas, "respuesta", "respuestas")}</span>
+                          </div>
+                          {p.motivo_cierre && <small className="ficha-campana-cierre">{MOTIVO_CIERRE[p.motivo_cierre] ?? p.motivo_cierre}</small>}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </section>
+              </div>
+            </div>
+
+            {/* ---------- Derecha: lo que falta, lo que pasó y, al pie, registrar ---------- */}
+            <div className="fx-der">
+              <div className={`fx-feed${accionPie === "whatsapp" ? " fx-feed-whatsapp" : ""}`}>
+                {ficha.gestion.valores.respuesta_por_clasificar && (
+                  <section className="ficha-sec ficha-clasificar">
+                    <h3>Respuesta por clasificar</h3>
+                    <p className="ficha-ayuda">El cliente respondió por WhatsApp. ¿Quién respondió?</p>
+                    <div className="ficha-botones">
+                      {ficha.gestion.catalogos.clasificacion_respuesta.map((o) => (
+                        <button
+                          key={o.clave}
+                          type="button"
+                          className="boton-secundario-claro"
+                          disabled={enviando}
+                          onClick={() => {
+                            // «Pide baja» es definitivo: la persona deja de recibir mensajes y no se puede quitar.
+                            if (o.clave === "BAJA" && !window.confirm("¿Confirmas que pidió no recibir más mensajes? No se puede deshacer.")) return;
+                            accion("clasificacion", "PUT", { clasificacion: o.clave }, "Respuesta clasificada.");
+                          }}
+                        >
+                          {o.etiqueta}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                <div className="fx-feed-historial" hidden={accionPie === "whatsapp"}>
+                {ficha.tareas.length > 0 && (
+                  <section className="ficha-sec fx-pendientes">
+                    <h3>Pendientes</h3>
+                    {ficha.tareas.map((t) => (
+                      <div key={t.id} className="ficha-tarea">
+                        <div>
+                          <strong>{t.titulo}</strong>
+                          {t.descripcion && <p>{t.descripcion}</p>}
+                          {t.vence_en && <small>Vence {cuando(t.vence_en)}</small>}
+                        </div>
+                        {t.tipo === "tarea" ? (
+                          <button type="button" className="boton-secundario-claro" disabled={enviando} onClick={() => completarTarea(t)}>
+                            Hecha
+                          </button>
+                        ) : (
+                          <small>Se responde en Tareas</small>
+                        )}
+                      </div>
+                    ))}
+                  </section>
+                )}
+
+                <section className="ficha-sec fx-historial">
+                  <h3>Historial</h3>
+                  {ficha.linea_tiempo.length === 0 && <p className="ficha-ayuda">Todavía no hay actividad.</p>}
+                  <ol className="ficha-linea">
+                    {ficha.linea_tiempo.map((e, i) => {
+                      const d = detalleEntrada(e);
+                      return (
+                        <li key={i} className={`ficha-evento ficha-evento-${e.tipo}`}>
+                          <span className="ficha-evento-punto" />
+                          <div>
+                            <strong>{e.titulo}</strong>
+                            {d && <p>{d}</p>}
+                            <small>
+                              {cuando(e.creado_en)}
+                              {e.autor ? ` · ${e.autor}` : ""}
+                            </small>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </section>
+                </div>
+
+                {whatsappVisto && (
+                  <div className="fx-feed-chat" hidden={accionPie !== "whatsapp"}>
+                    <WhatsAppFicha
+                      sucursalId={sucursalId}
+                      oportunidadId={oportunidadId}
+                      nombre={String(op.cliente ?? "este cliente")}
+                      esAdmin={esAdmin}
+                      visible={accionPie === "whatsapp"}
+                      destinoPie={pieWhatsapp}
+                      onEnviado={() => {
+                        cargar(true);
+                        onCambio();
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="fx-pie">
+                <nav className="fx-pie-pestanas" role="tablist" aria-label="Registrar">
+                  <button
+                    type="button"
+                    role="tab"
+                    id="fx-tab-llamada"
+                    aria-controls="fx-panel-llamada"
+                    aria-selected={accionPie === "llamada"}
+                    className={`fx-pestana${accionPie === "llamada" ? " fx-pestana-activa" : ""}`}
+                    onClick={() => setAccionPie("llamada")}
+                  >
+                    Registrar llamada
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="fx-tab-nota"
+                    aria-controls="fx-panel-nota"
+                    aria-selected={accionPie === "nota"}
+                    className={`fx-pestana${accionPie === "nota" ? " fx-pestana-activa" : ""}`}
+                    onClick={() => setAccionPie("nota")}
+                  >
+                    Nota
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="fx-tab-whatsapp"
+                    aria-controls="fx-panel-whatsapp"
+                    aria-selected={accionPie === "whatsapp"}
+                    className={`fx-pestana${accionPie === "whatsapp" ? " fx-pestana-activa" : ""}`}
+                    onClick={() => {
+                      setAccionPie("whatsapp");
+                      setWhatsappVisto(true);
+                    }}
+                  >
+                    WhatsApp
+                  </button>
+                </nav>
+
+                <div className="fx-pie-panel" role="tabpanel" id="fx-panel-llamada" aria-labelledby="fx-tab-llamada" hidden={accionPie !== "llamada"}>
+                  <ContadorLlamadas llamadas={ficha.sin_respuesta?.llamadas ?? ficha.gestion.calculados.intentos_llamada ?? 0} sinRespuesta={ficha.sin_respuesta} />
+                  <div className="ficha-fila">
+                    <select className="auto-input" value={resultado} onChange={(e) => setResultado(e.target.value)} aria-label="Resultado de la llamada">
+                      {ficha.gestion.llamada.map((r) => (
+                        <option key={r.valor} value={r.valor}>
+                          {r.texto}
+                        </option>
+                      ))}
+                    </select>
+                    {titular && (
+                      <select className="auto-input" value={respuesta} onChange={(e) => setRespuesta(e.target.value)} aria-label="Respuesta del titular">
+                        <option value="">Respuesta del titular (opcional)</option>
+                        {ficha.gestion.catalogos.respuesta_titular.map((o) => (
+                          <option key={o.clave} value={o.clave}>
+                            {o.etiqueta}
                           </option>
                         ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </div>
-              <p className="ficha-ayuda">El resultado mueve el lead al estado que le corresponde (por ejemplo, «Precio fuera de presupuesto» lo pasa a Perdido con ese motivo).</p>
-            </section>
-
-            <section className="ficha-sec">
-              <h3>Registrar llamada</h3>
-              <ContadorLlamadas llamadas={ficha.sin_respuesta?.llamadas ?? ficha.gestion.calculados.intentos_llamada ?? 0} sinRespuesta={ficha.sin_respuesta} />
-              <select className="auto-input" value={resultado} onChange={(e) => setResultado(e.target.value)} aria-label="Resultado de la llamada">
-                {ficha.gestion.llamada.map((r) => (
-                  <option key={r.valor} value={r.valor}>
-                    {r.texto}
-                  </option>
-                ))}
-              </select>
-              {titular && (
-                <select className="auto-input" value={respuesta} onChange={(e) => setRespuesta(e.target.value)} aria-label="Respuesta del titular">
-                  <option value="">Respuesta del titular (opcional)</option>
-                  {ficha.gestion.catalogos.respuesta_titular.map((o) => (
-                    <option key={o.clave} value={o.clave}>
-                      {o.etiqueta}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {pideProximo && (
-                <label className="ficha-campo">
-                  <span>¿Cuándo volver a contactarlo?</span>
-                  <input
-                    type="datetime-local"
-                    className="auto-input"
-                    value={proximo}
-                    min={aLocal(new Date().toISOString())}
-                    max={FECHA_HORA_MAX}
-                    onChange={(e) => setProximo(e.target.value)}
-                  />
-                </label>
-              )}
-              {pideMotivo && (
-                <select className="auto-input" value={motivoNoInteres} onChange={(e) => setMotivoNoInteres(e.target.value)} aria-label="Motivo de no interés">
-                  <option value="">Motivo de no interés</option>
-                  {ficha.gestion.catalogos.motivo_no_interes.map((o) => (
-                    <option key={o.clave} value={o.clave}>
-                      {o.etiqueta}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <input
-                type="text"
-                className="auto-input"
-                placeholder={pideComentario ? "Comentario (obligatorio con «Otro»)" : "Nota breve (opcional)"}
-                maxLength={500}
-                value={nota}
-                onChange={(e) => setNota(e.target.value)}
-              />
-              <button type="button" className="boton-guardar" disabled={enviando || faltaEnLlamada} onClick={registrarLlamada}>
-                Registrar
-              </button>
-              <p className="ficha-ayuda">Suma un intento y pone hoy como último contacto. Solo hablar con el titular es contacto efectivo: si el lead estaba en «Por contactar», pasa a «Contactado». Su respuesta lo mueve (pide precio → Interesado; no interesado, ya tiene GE o flotilla → Perdido con ese motivo). Los mensajes de WhatsApp se registran solos.</p>
-            </section>
-
-            {ficha.tareas.length > 0 && (
-              <section className="ficha-sec">
-                <h3>Pendientes</h3>
-                {ficha.tareas.map((t) => (
-                  <div key={t.id} className="ficha-tarea">
-                    <div>
-                      <strong>{t.titulo}</strong>
-                      {t.descripcion && <p>{t.descripcion}</p>}
-                      {t.vence_en && <small>Vence {cuando(t.vence_en)}</small>}
-                    </div>
-                    {t.tipo === "tarea" ? (
-                      <button type="button" className="boton-secundario-claro" disabled={enviando} onClick={() => completarTarea(t)}>
-                        Hecha
-                      </button>
-                    ) : (
-                      <small>Se responde en Tareas</small>
+                      </select>
                     )}
                   </div>
-                ))}
-              </section>
-            )}
-
-            <section className="ficha-sec">
-              <h3>Datos</h3>
-              <dl className="ficha-datos">
-                {DATOS.filter((c) => c in op).map((c) => (
-                  <div key={c}>
-                    <dt>{eti[c] ?? c}</dt>
-                    <dd>
-                      {c === "kilometraje" ? (
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          className="auto-input ficha-km"
-                          placeholder="Capturar km"
-                          maxLength={9}
-                          value={km}
-                          disabled={enviando}
-                          onChange={(e) => setKm(e.target.value.replace(/[^\d]/g, ""))}
-                          onBlur={guardarKm}
-                          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                          aria-label="Kilometraje"
-                        />
-                      ) : (
-                        formato(op[c])
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <GestionBdc
-              key={JSON.stringify(ficha.gestion.valores)}
-              gestion={ficha.gestion}
-              enviando={enviando}
-              guardar={(valores, exito) => accion("gestion", "PUT", valores, exito, undefined, true)}
-              noContactar={(canal) => accion("no-contactar", "PUT", { canal }, "Registrado: no contactar.")}
-              quitarNoContactar={(motivo) =>
-                accion("no-contactar", "DELETE", { motivo }, ficha.gestion.valores.no_contactar ? "Se quitó «no contactar»." : "Se quitó «Baja» de este lead.")
-              }
-              // La vista trae el estado de contacto con su etiqueta.
-              leadEnBaja={op.estado_contacto === "Baja"}
-              esAdmin={esAdmin}
-              avisar={(texto) => setAviso({ tipo: "error", texto })}
-            />
-
-            <section className="ficha-sec">
-              <h3>Campañas</h3>
-              {ficha.campanas.length === 0 && <p className="ficha-ayuda">Este vehículo todavía no ha estado en una campaña.</p>}
-              <ol className="ficha-campanas">
-                {ficha.campanas.map((p) => {
-                  const abierta = !p.cerrada_en;
-                  const color = ficha.resultado.opciones.find((o) => o.valor === p.resultado_bdc)?.color;
-                  const primer = p.primer_contacto_en ? diasCalendario(p.abierta_en, p.primer_contacto_en) : null;
-                  return (
-                    <li key={p.id} className={`ficha-campana${abierta ? " ficha-campana-abierta" : ""}`} title={`ID ${p.clave}`}>
-                      <div className="ficha-campana-cab">
-                        <strong>{nombreCampana(p.campana)}</strong>
-                        {p.fase_campana && <span className="ficha-campana-fase">{textoFase(p.fase_campana)}</span>}
-                        <span className={`ficha-campana-chip${abierta ? " ficha-campana-chip-abierta" : ""}`}>{abierta ? "En curso" : "Cerrada"}</span>
-                      </div>
-                      <small className="ficha-campana-fechas">
-                        {formato(p.abierta_en)} – {abierta ? "hoy" : formato(p.cerrada_en)} · {textoDias(diasEntre(p.abierta_en, p.cerrada_en))}
-                      </small>
-                      <dl className="ficha-campana-datos">
-                        <div>
-                          <dt>Resultado BDC</dt>
-                          <dd>
-                            <span className="ficha-resultado-punto" style={{ background: color }} aria-hidden="true" />
-                            {p.resultado_bdc ? textoResultado(p.resultado_bdc) : "—"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Estado del lead</dt>
-                          <dd>{p.estado ?? "—"}</dd>
-                        </div>
-                        <div>
-                          <dt>Ejecutivo</dt>
-                          <dd>{p.ejecutivo ?? "—"}</dd>
-                        </div>
-                        <div>
-                          <dt>Primer contacto</dt>
-                          <dd>{primer === null ? "Sin contacto efectivo" : primer === 0 ? "El mismo día" : primer === 1 ? "Al día siguiente" : `A los ${primer} días`}</dd>
-                        </div>
-                      </dl>
-                      <div className="ficha-campana-conteos">
-                        <span>{cuenta(p.llamadas, "llamada", "llamadas")}</span>
-                        <span>{cuenta(p.whatsapp, "WhatsApp", "WhatsApp")}</span>
-                        <span>{cuenta(p.masivos, "masivo", "masivos")}</span>
-                        <span>{cuenta(p.respuestas, "respuesta", "respuestas")}</span>
-                      </div>
-                      {p.motivo_cierre && <small className="ficha-campana-cierre">{MOTIVO_CIERRE[p.motivo_cierre] ?? p.motivo_cierre}</small>}
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-
-            {ficha.emision && (
-              <section className="ficha-sec">
-                <h3>Datos para emitir</h3>
-                {(() => {
-                  const c = ficha.emision.completitud;
-                  const s = SEMAFORO[c.semaforo];
-                  const faltanAqui = c.faltan.filter((f) => !f.capturable);
-                  return (
-                    <>
-                      <div className={`ficha-semaforo ${s.clase}`} role="status">
-                        {c.semaforo === "verde" ? <IconoCheck className="icono-inline" /> : c.semaforo === "ambar" ? <IconoReloj className="icono-inline" /> : <IconoXMarca className="icono-inline" />}
-                        <strong>{s.texto}</strong>
-                        <span>
-                          {c.completos} de {c.total} datos
-                        </span>
-                      </div>
-                      {c.bloqueos.map((b) => (
-                        <p key={b} className="ficha-ayuda ficha-ayuda-alerta">
-                          {b}
-                        </p>
+                  {pideProximo && (
+                    <label className="ficha-campo">
+                      <span>¿Cuándo volver a contactarlo?</span>
+                      <input
+                        type="datetime-local"
+                        className="auto-input"
+                        value={proximo}
+                        min={aLocal(new Date().toISOString())}
+                        max={FECHA_HORA_MAX}
+                        onChange={(e) => setProximo(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  {pideMotivo && (
+                    <select className="auto-input" value={motivoNoInteres} onChange={(e) => setMotivoNoInteres(e.target.value)} aria-label="Motivo de no interés">
+                      <option value="">Motivo de no interés</option>
+                      {ficha.gestion.catalogos.motivo_no_interes.map((o) => (
+                        <option key={o.clave} value={o.clave}>
+                          {o.etiqueta}
+                        </option>
                       ))}
-                      {faltanAqui.length > 0 && (
-                        <p className="ficha-ayuda">Faltan en la ficha del cliente: {faltanAqui.map((f) => f.etiqueta.toLowerCase()).join(", ")}.</p>
-                      )}
-                    </>
-                  );
-                })()}
-                {GRUPOS_EMISION.map((g) => (
-                  <div key={g.titulo} className="ficha-grupo">
-                    <h4>{g.titulo}</h4>
-                    <div className="ficha-datos">
-                      {g.campos
-                        // El plazo de MSI solo aplica si paga a meses sin intereses («Financiado» en el portal de Assurant).
-                        .filter((c) => c.campo !== "msi_meses" || emision.metodo_pago === "financiado")
-                        .map((c) => {
-                          const opciones = opcionesDe(c.lista, ficha.emision!.opciones);
-                          const valor = emision[c.campo] ?? "";
-                          const poner = (v: string) =>
-                            setEmision((prev) => ({ ...prev, [c.campo]: v, ...(c.campo === "metodo_pago" && v !== "financiado" ? { msi_meses: "" } : {}) }));
-                          return (
-                            <label key={c.campo} className={`ficha-campo${c.ancho ? " ficha-campo-ancho" : ""}`}>
-                              <span>{c.etiqueta}</span>
-                              {opciones ? (
-                                <select className="auto-input" value={valor} disabled={enviando} onChange={(e) => poner(e.target.value)}>
-                                  <option value="">Elegir</option>
-                                  {/* Un valor guardado que ya no está en la lista se conserva visible. */}
-                                  {valor && !opciones.some((o) => o.valor === valor) && <option value={valor}>{valor}</option>}
-                                  {opciones.map((o) => (
-                                    <option key={o.valor} value={o.valor}>
-                                      {o.texto}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <input
-                                  type="text"
-                                  className="auto-input"
-                                  inputMode={c.campo === "valor_factura" ? "decimal" : c.numerico ? "numeric" : undefined}
-                                  maxLength={c.max}
-                                  placeholder={c.ayuda}
-                                  value={valor}
-                                  disabled={enviando}
-                                  onChange={(e) => poner(e.target.value)}
-                                />
-                              )}
-                            </label>
-                          );
-                        })}
-                    </div>
+                    </select>
+                  )}
+                  <div className="fx-pie-envio">
+                    <input
+                      type="text"
+                      className="auto-input"
+                      placeholder={pideComentario ? "Comentario (obligatorio con «Otro»)" : "Nota breve (opcional)"}
+                      maxLength={500}
+                      value={nota}
+                      onChange={(e) => setNota(e.target.value)}
+                    />
+                    <button type="button" className="boton-guardar" disabled={enviando || faltaEnLlamada} onClick={registrarLlamada}>
+                      Registrar
+                    </button>
                   </div>
-                ))}
-                <p className="ficha-ayuda">
-                  <strong>Vendedor:</strong> {ficha.emision.datos.vendedor ?? "sin ejecutivo asignado"} (el ejecutivo asignado al lead)
-                </p>
-                {ficha.emision.datos.direccion && <p className="ficha-ayuda">Dirección anterior (texto libre): {ficha.emision.datos.direccion}</p>}
-                {ficha.emision.completitud.producto && (
-                  <p className="ficha-ayuda">
-                    <strong>Producto:</strong> {ficha.emision.completitud.producto.nombre}
-                    {ficha.emision.completitud.producto.cobertura &&
-                      `. Cobertura del ${formato(ficha.emision.completitud.producto.cobertura.inicio)} al ${formato(ficha.emision.completitud.producto.cobertura.fin)}`}
-                    .
-                  </p>
-                )}
-                <button
-                  type="button"
-                  className="boton-secundario-claro"
-                  disabled={enviando}
-                  onClick={() => accion("datos-emision", "PUT", Object.fromEntries(CAMPOS_EMISION.map((c) => [c.campo, (emision[c.campo] ?? "").trim() || null])), "Datos para emitir guardados.")}
-                >
-                  Guardar datos
-                </button>
-                <p className="ficha-ayuda">
-                  Son los que pide el portal de Assurant ({ficha.emision.opciones.nombre}). La orden de pago le llega al cliente por correo y su liga dura{" "}
-                  {ficha.emision.opciones.liga_pago_horas} h.
-                </p>
-              </section>
-            )}
+                  <p className="ficha-ayuda">Solo hablar con el titular cuenta como contacto efectivo; su respuesta mueve el lead de estado.</p>
+                  <details className="fx-ayuda-mas">
+                    <summary>Ver qué pasa al registrar</summary>
+                    <p className="ficha-ayuda">Suma un intento y pone hoy como último contacto. Solo hablar con el titular es contacto efectivo: si el lead estaba en «Por contactar», pasa a «Contactado». Su respuesta lo mueve (pide precio → Interesado; no interesado, ya tiene GE o flotilla → Perdido con ese motivo). Los mensajes de WhatsApp se registran solos.</p>
+                  </details>
+                </div>
 
-            <section className="ficha-sec">
-              <h3>Contrato</h3>
-              {ficha.exigir_evidencia_venta && (
-                <p className="ficha-ayuda">Para marcar la venta se necesita llegar a «Certificado entregado»: una venta es pago y certificado, no interés.</p>
-              )}
-              <div className="ficha-fila">
-                <select className="auto-input" value={estadoContrato} onChange={(e) => setEstadoContrato(e.target.value)} aria-label="Estado del contrato">
-                  {ficha.estados_contrato.map((e) => (
-                    <option key={e} value={e}>
-                      {ETIQUETA_CONTRATO[e] ?? e}
-                    </option>
-                  ))}
-                </select>
-                <input type="text" className="auto-input" placeholder="Folio" maxLength={60} value={folio} onChange={(e) => setFolio(e.target.value)} />
+                <div className="fx-pie-panel" role="tabpanel" id="fx-panel-nota" aria-labelledby="fx-tab-nota" hidden={accionPie !== "nota"}>
+                  <textarea className="auto-input" rows={3} maxLength={1000} placeholder="Escribe una nota para el equipo" value={textoNota} onChange={(e) => setTextoNota(e.target.value)} />
+                  <div className="fx-pie-acciones">
+                    <button
+                      type="button"
+                      className="boton-guardar"
+                      disabled={enviando || textoNota.trim() === ""}
+                      onClick={() => accion("notas", "POST", { texto: textoNota }, "Nota agregada.", () => setTextoNota(""))}
+                    >
+                      Agregar nota
+                    </button>
+                  </div>
+                </div>
+
+                {/* La caja de WhatsApp la pinta WhatsAppFicha aquí (portal); el hilo está arriba, en lugar del historial. */}
+                <div
+                  ref={setPieWhatsapp}
+                  className="fx-pie-panel"
+                  role="tabpanel"
+                  id="fx-panel-whatsapp"
+                  aria-labelledby="fx-tab-whatsapp"
+                  hidden={accionPie !== "whatsapp"}
+                />
               </div>
-              <button
-                type="button"
-                className="boton-secundario-claro"
-                disabled={enviando}
-                onClick={() => accion("contrato", "PUT", { estado: estadoContrato, folio: folio.trim() || null }, "Contrato guardado.")}
-              >
-                Guardar contrato
-              </button>
-            </section>
-
-            <section className="ficha-sec">
-              <h3>Nota</h3>
-              <textarea className="auto-input" rows={2} maxLength={1000} placeholder="Escribe una nota para el equipo" value={textoNota} onChange={(e) => setTextoNota(e.target.value)} />
-              <button
-                type="button"
-                className="boton-secundario-claro"
-                disabled={enviando || textoNota.trim() === ""}
-                onClick={() => accion("notas", "POST", { texto: textoNota }, "Nota agregada.", () => setTextoNota(""))}
-              >
-                Agregar nota
-              </button>
-            </section>
-
-            <section className="ficha-sec">
-              <h3>Historial</h3>
-              {ficha.linea_tiempo.length === 0 && <p className="ficha-ayuda">Todavía no hay actividad.</p>}
-              <ol className="ficha-linea">
-                {ficha.linea_tiempo.map((e, i) => {
-                  const d = detalleEntrada(e);
-                  return (
-                    <li key={i} className={`ficha-evento ficha-evento-${e.tipo}`}>
-                      <span className="ficha-evento-punto" />
-                      <div>
-                        <strong>{e.titulo}</strong>
-                        {d && <p>{d}</p>}
-                        <small>
-                          {cuando(e.creado_en)}
-                          {e.autor ? ` · ${e.autor}` : ""}
-                        </small>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
+            </div>
           </div>
         )}
       </aside>

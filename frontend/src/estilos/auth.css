@@ -387,7 +387,7 @@
 .alerta {
   margin: 0;
   padding: 11px 13px;
-  font-size: var(--texto-xs);
+  font-size: 12.5px;
   line-height: var(--interlineado-xs);
   font-weight: 500;
   border-radius: 8px;

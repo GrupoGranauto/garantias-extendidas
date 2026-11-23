@@ -81,6 +81,24 @@ const CATEGORIAS: { valor: Categoria; etiqueta: string }[] = [
   { valor: "authentication", etiqueta: "Autenticación" },
 ];
 
+// Estado de la plantilla en Meta, solo para la pastilla de la cabecera al editar.
+const ETIQUETA_ESTADO: Record<string, string> = {
+  borrador: "Borrador",
+  pendiente: "En revisión",
+  aprobada: "Aprobada",
+  rechazada: "Rechazada",
+  pausada: "Pausada",
+  deshabilitada: "Deshabilitada",
+};
+const PASTILLA_ESTADO: Record<string, string> = {
+  borrador: "neutral",
+  pendiente: "pendiente",
+  aprobada: "bien",
+  rechazada: "mal",
+  pausada: "pendiente",
+  deshabilitada: "neutral",
+};
+
 const LIMITES: Record<BotonForm["tipo"], number> = {
   respuesta_rapida: 3,
   url: 2,
@@ -450,7 +468,7 @@ export default function PlantillaFormulario() {
 
   if (cargando) {
     return (
-      <div className="pagina-formulario">
+      <div className="pagina-formulario pt-plantillas pt-formulario">
         <Cargador />
       </div>
     );
@@ -462,17 +480,19 @@ export default function PlantillaFormulario() {
   );
 
   return (
-    <form onSubmit={onSubmit} className="pagina-formulario">
-      <nav className="migas" aria-label="Ruta">
-        <Link to="/plantillas">Plantillas</Link>
-        <span aria-hidden="true">/</span>
-        <span>{editando ? "Editar" : "Nueva"}</span>
-      </nav>
-
-      <header className="pagina-cabecera">
-        <h1>{editando ? "Editar plantilla" : "Nueva plantilla"}</h1>
-        <p>Meta revisa cada plantilla antes de poder usarla para iniciar conversación fuera de la ventana de 24h.</p>
-      </header>
+    <form onSubmit={onSubmit} className="pagina-formulario pt-plantillas pt-formulario">
+      {/* El título y la ruta («Plantillas / Nueva plantilla») ya van en la barra superior */}
+      <div className="pt-barra">
+        <p className="pt-descripcion">
+          Meta revisa cada plantilla antes de que puedas usarla. Con ella le escribes primero a un cliente o retomas una
+          conversación de más de 24 horas.
+        </p>
+        {editando && estadoPlantilla && (
+          <span className={`pastilla pastilla-${PASTILLA_ESTADO[estadoPlantilla] ?? "neutral"}`}>
+            {ETIQUETA_ESTADO[estadoPlantilla] ?? estadoPlantilla}
+          </span>
+        )}
+      </div>
 
       {error && (
         <div className="aviso-formulario" ref={avisoRef}>

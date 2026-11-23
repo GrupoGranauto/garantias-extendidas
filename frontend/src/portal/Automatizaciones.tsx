@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import EstadoGuardado from "../componentes/EstadoGuardado";
 import Interruptor from "../componentes/Interruptor";
-import { IconoXMarca } from "../componentes/Iconos";
+import { IconoAlerta, IconoCheck, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import EtapasVehiculo from "./EtapasVehiculo";
 import DefinirCampanas from "./DefinirCampanas";
@@ -39,7 +40,7 @@ const PESTANAS: { tipo: Pestana; titulo: string; ayuda: string; vacio: string }[
   {
     tipo: "tarea",
     titulo: "Tareas",
-    ayuda: "Se crea una tarea para el ejecutivo encargado en cuanto el lead entra a este estado.",
+    ayuda: "Cada tarea se le asigna sola al ejecutivo encargado del lead: al entrar al estado o después del tiempo que elijas.",
     vacio: "Sin tareas automáticas en este estado.",
   },
   {
@@ -57,6 +58,32 @@ const ETIQUETA_RESPUESTA: Record<string, string> = {
   numero: "Número",
   si_no: "Sí / No",
 };
+
+// Apartados: el primer mensaje automático, el mensaje por llamadas sin respuesta, el seguimiento de los «Contactado», las
+// reglas del contrato (pago y póliza), las automatizaciones por estado, las etapas del vehículo y, si la web define las
+// campañas, «Definir campañas».
+type Apartado = "primer" | "sin_respuesta" | "seguimiento" | "contrato" | "etapas" | "vehiculo" | "definir";
+
+/** Los apartados agrupados por lo que hacen: mensajes que salen solos, tareas para el equipo y catálogos. */
+const GRUPOS: { titulo: string; apartados: { id: Apartado; nombre: string }[] }[] = [
+  {
+    titulo: "Mensajes automáticos de WhatsApp",
+    apartados: [
+      { id: "primer", nombre: "Primer mensaje" },
+      { id: "sin_respuesta", nombre: "Sin respuesta a la llamada" },
+      { id: "seguimiento", nombre: "Seguimiento" },
+      { id: "contrato", nombre: "Contrato" },
+    ],
+  },
+  { titulo: "Tareas automáticas", apartados: [{ id: "etapas", nombre: "Tareas por estado" }] },
+  {
+    titulo: "Catálogos",
+    apartados: [
+      { id: "vehiculo", nombre: "Etapas del vehículo" },
+      { id: "definir", nombre: "Definir campañas" },
+    ],
+  },
+];
 
 let contador = 0;
 const nuevaClave = () => `n${++contador}`;
@@ -86,12 +113,9 @@ export default function Automatizaciones() {
   const [borradores, setBorradores] = useState<Record<string, Automatizacion[]>>({});
   const [sucias, setSucias] = useState<Set<string>>(new Set());
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  // «de» solo dice dónde se muestra el aviso: el del tiempo máximo va junto a su campo, el de las tareas al pie.
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string; de?: "tiempo" } | null>(null);
   const [sla, setSla] = useState<Record<string, string>>({});
-  // Apartados: el primer mensaje automático, el mensaje por llamadas sin respuesta, el seguimiento de los «Contactado», las
-  // reglas del contrato (pago y póliza), las automatizaciones por estado, las etapas del vehículo y, si la web define las
-  // campañas, «Definir campañas».
-  type Apartado = "primer" | "sin_respuesta" | "seguimiento" | "contrato" | "etapas" | "vehiculo" | "definir";
   const [apartadoElegido, setApartado] = useState<Apartado>(() => {
     try {
       const guardado = sessionStorage.getItem("portal.automatizaciones.apartado");
@@ -113,39 +137,39 @@ export default function Automatizaciones() {
       // sin persistencia; no afecta el funcionamiento
     }
   };
+  // Navegación en tres grupos rotulados; cada grupo es una fila de pestañas subrayadas.
   const apartados = (
-    <div className="vista-selector auto-apartados" role="tablist" aria-label="Apartado de automatizaciones">
-      <button type="button" role="tab" aria-selected={apartado === "primer"} className={`vista-opcion${apartado === "primer" ? " vista-opcion-activa" : ""}`} onClick={() => elegirApartado("primer")}>
-        Primer mensaje
-      </button>
-      <button type="button" role="tab" aria-selected={apartado === "sin_respuesta"} className={`vista-opcion${apartado === "sin_respuesta" ? " vista-opcion-activa" : ""}`} onClick={() => elegirApartado("sin_respuesta")}>
-        Sin respuesta a la llamada
-      </button>
-      <button type="button" role="tab" aria-selected={apartado === "seguimiento"} className={`vista-opcion${apartado === "seguimiento" ? " vista-opcion-activa" : ""}`} onClick={() => elegirApartado("seguimiento")}>
-        Seguimiento
-      </button>
-      <button type="button" role="tab" aria-selected={apartado === "contrato"} className={`vista-opcion${apartado === "contrato" ? " vista-opcion-activa" : ""}`} onClick={() => elegirApartado("contrato")}>
-        Contrato
-      </button>
-      <button type="button" role="tab" aria-selected={apartado === "etapas"} className={`vista-opcion${apartado === "etapas" ? " vista-opcion-activa" : ""}`} onClick={() => elegirApartado("etapas")}>
-        Por estado
-      </button>
-      <button type="button" role="tab" aria-selected={apartado === "vehiculo"} className={`vista-opcion${apartado === "vehiculo" ? " vista-opcion-activa" : ""}`} onClick={() => elegirApartado("vehiculo")}>
-        Etapas del vehículo
-      </button>
-      {definirVisible && (
-        <button type="button" role="tab" aria-selected={apartado === "definir"} className={`vista-opcion${apartado === "definir" ? " vista-opcion-activa" : ""}`} onClick={() => elegirApartado("definir")}>
-          Definir campañas
-        </button>
-      )}
-    </div>
+    <nav className="pt-auto-nav" aria-label="Apartados de automatizaciones">
+      {GRUPOS.map((g) => (
+        <div key={g.titulo} className="pt-auto-nav-grupo" role="group" aria-label={g.titulo}>
+          <span className="pt-auto-nav-titulo" aria-hidden="true">
+            {g.titulo}
+          </span>
+          <div className="pt-auto-nav-opciones">
+            {g.apartados
+              .filter((a) => a.id !== "definir" || definirVisible)
+              .map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  aria-current={apartado === a.id ? "true" : undefined}
+                  className={`pt-auto-nav-opcion${apartado === a.id ? " pt-auto-nav-opcion-activa" : ""}`}
+                  onClick={() => elegirApartado(a.id)}
+                >
+                  {a.nombre}
+                </button>
+              ))}
+          </div>
+        </div>
+      ))}
+    </nav>
   );
 
   async function guardarSla(e: EtapaApi) {
     const texto = (sla[e.id] ?? String(e.tiempo_max_horas ?? "")).trim();
     const horas = texto === "" ? null : Number(texto);
     if (horas !== null && (!Number.isInteger(horas) || horas < 1)) {
-      setAviso({ tipo: "error", texto: "El tiempo máximo debe ser un número entero de horas, o vacío para no tener límite." });
+      setAviso({ tipo: "error", texto: "El tiempo máximo debe ser un número entero de horas, o vacío para no tener límite.", de: "tiempo" });
       return;
     }
     try {
@@ -156,9 +180,9 @@ export default function Automatizaciones() {
         delete copia[e.id];
         return copia;
       });
-      setAviso({ tipo: "ok", texto: horas === null ? "Sin tiempo máximo en este estado." : `Tiempo máximo: ${horas} h.` });
+      setAviso({ tipo: "ok", texto: horas === null ? "Sin tiempo máximo en este estado." : `Tiempo máximo: ${horas} h.`, de: "tiempo" });
     } catch (err) {
-      setAviso({ tipo: "error", texto: err instanceof Error ? err.message : "No se pudo guardar el tiempo máximo." });
+      setAviso({ tipo: "error", texto: err instanceof Error ? err.message : "No se pudo guardar el tiempo máximo.", de: "tiempo" });
     }
   }
 
@@ -214,192 +238,209 @@ export default function Automatizaciones() {
     }
   }
 
+  // Cada apartado se pinta debajo de la misma navegación.
+  function vistaEstados(): ReactNode {
+    const cabecera = (
+      <header className="pt-auto-cab">
+        <h2>Tareas por estado</h2>
+        <p>Tareas y preguntas que se crean solas para el ejecutivo encargado cuando un lead entra a un estado o lleva tiempo en él.</p>
+      </header>
+    );
+    if (error) {
+      return (
+        <>
+          {cabecera}
+          <Alerta tipo="error">{error}</Alerta>
+        </>
+      );
+    }
+    if (!datos) {
+      return (
+        <>
+          {cabecera}
+          <Cargador />
+        </>
+      );
+    }
 
-  if (apartado === "definir") {
+    const info = PESTANAS.find((p) => p.tipo === pestana)!;
+    const cuenta = (e: EtapaApi) => (borradores[e.id] ?? []).length;
+    const avisoTiempo = aviso?.de === "tiempo" ? aviso : null;
+    const avisoTareas = aviso && aviso.de !== "tiempo" ? aviso : null;
+    // El tiempo escrito y aún sin guardar (solo para avisarlo junto al campo).
+    const tiempoSucio = etapa ? sla[etapa.id] !== undefined && sla[etapa.id].trim() !== String(etapa.tiempo_max_horas ?? "") : false;
+
     return (
-      <div className="pagina-formulario">
-        {apartados}
-        <DefinirCampanas />
-      </div>
+      <>
+        {cabecera}
+
+        <div className="auto">
+          <nav className="auto-etapas" aria-label="Estados del lead">
+            {datos.etapas.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                className={`auto-etapa${e.id === etapaId ? " auto-etapa-activa" : ""}`}
+                aria-current={e.id === etapaId ? "true" : undefined}
+                style={{ "--etapa": e.color } as CSSProperties}
+                onClick={() => setEtapaId(e.id)}
+              >
+                <span className="auto-etapa-punto" />
+                <span className="auto-etapa-nombre">{e.nombre}</span>
+                {cuenta(e) > 0 && <span className="auto-etapa-cuenta">{cuenta(e)}</span>}
+                {sucias.has(e.id) && <span className="auto-etapa-sucia" role="img" aria-label="Cambios sin guardar" title="Cambios sin guardar" />}
+              </button>
+            ))}
+          </nav>
+
+          {etapa && (
+            <section className="auto-panel">
+              <header className="auto-panel-cab">
+                <h3 className="pt-auto-estado">
+                  Cuando un lead está en
+                  <span className="pt-auto-estado-chip" style={{ "--etapa": etapa.color } as CSSProperties}>
+                    <span className="pt-auto-estado-punto" aria-hidden="true" />
+                    {etapa.nombre}
+                  </span>
+                </h3>
+              </header>
+
+              {etapa.tipo === "abierta" && (
+                <div className="pt-auto-tiempo">
+                  <div className="pt-auto-tiempo-texto">
+                    <h4>Tiempo máximo en este estado</h4>
+                    <p>Pasado ese tiempo, el lead aparece como fuera de tiempo en el embudo y en los reportes.</p>
+                    <p className="pt-auto-tiempo-nota">Se guarda aparte de las tareas, con su propio botón.</p>
+                  </div>
+                  <div className="pt-auto-tiempo-campo">
+                    <label className="auto-campo">
+                      <span>Horas</span>
+                      <input
+                        type="number"
+                        min={1}
+                        className="auto-input"
+                        placeholder="Sin límite"
+                        value={sla[etapa.id] ?? (etapa.tiempo_max_horas ?? "")}
+                        onChange={(e) => setSla((s) => ({ ...s, [etapa.id]: e.target.value }))}
+                      />
+                    </label>
+                    <button type="button" className="boton-secundario-claro" onClick={() => guardarSla(etapa)}>
+                      Guardar tiempo
+                    </button>
+                  </div>
+                  {avisoTiempo?.tipo === "error" ? (
+                    <p className="barra-estado barra-estado-error pt-auto-tiempo-estado" aria-live="polite">
+                      <IconoAlerta className="icono-inline" />
+                      {avisoTiempo.texto}
+                    </p>
+                  ) : tiempoSucio ? (
+                    <p className="barra-estado barra-estado-pendiente pt-auto-tiempo-estado" aria-live="polite">
+                      Tiempo sin guardar.
+                    </p>
+                  ) : avisoTiempo ? (
+                    <p className="barra-estado barra-estado-ok pt-auto-tiempo-estado" aria-live="polite">
+                      <IconoCheck className="icono-inline" />
+                      {avisoTiempo.texto}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+
+              <div className="auto-pestanas" role="tablist">
+                {PESTANAS.map((p) => {
+                  const n = items.filter((i) => i.tipo === p.tipo).length;
+                  return (
+                    <button
+                      key={p.tipo}
+                      type="button"
+                      role="tab"
+                      aria-selected={pestana === p.tipo}
+                      className={`auto-pestana${pestana === p.tipo ? " auto-pestana-activa" : ""}`}
+                      onClick={() => setPestana(p.tipo)}
+                    >
+                      {p.titulo}
+                      {n > 0 && <span className="auto-pestana-n">{n}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="pt-auto-pestana-ayuda">{info.ayuda}</p>
+
+              {delTipo.length === 0 && <p className="auto-vacio">{info.vacio}</p>}
+
+              {delTipo.map((a) => (
+                <article key={a.clave} className="auto-tarjeta">
+                  <div className="auto-tarjeta-cab">
+                    <input
+                      type="text"
+                      className="auto-input auto-nombre"
+                      placeholder="Nombre para reconocerla"
+                      aria-label="Nombre de la automatización"
+                      value={a.nombre}
+                      maxLength={120}
+                      onChange={(e) => actualizar(a.clave, { nombre: e.target.value })}
+                    />
+                    <Interruptor etiqueta={a.activa ? "Encendida" : "Apagada"} activo={a.activa} onChange={(v) => actualizar(a.clave, { activa: v })} />
+                    <button
+                      type="button"
+                      className="auto-quitar"
+                      aria-label="Quitar automatización"
+                      onClick={() => cambiar((prev) => prev.filter((i) => i.clave !== a.clave))}
+                    >
+                      <IconoXMarca className="icono-inline" />
+                    </button>
+                  </div>
+
+                  <Disparo
+                    evento={a.evento}
+                    cfg={a.config}
+                    onEvento={(evento) => actualizar(a.clave, { evento })}
+                    onCfg={(c) => actualizarCfg(a.clave, c)}
+                  />
+
+                  {a.tipo === "tarea" && <EditorTarea cfg={a.config} onCambio={(c) => actualizarCfg(a.clave, c)} />}
+                  {a.tipo === "pregunta" && (
+                    <EditorPregunta cfg={a.config} destinos={datos.destinos} onCambio={(c) => actualizarCfg(a.clave, c)} />
+                  )}
+                </article>
+              ))}
+
+              <button type="button" className="boton-secundario-claro auto-agregar" onClick={agregar}>
+                Agregar {pestana === "tarea" ? "tarea" : "pregunta"}
+              </button>
+
+              {/* El guardado de las tareas y preguntas de este estado, pegado al pie mientras se edita. */}
+              <footer className="pt-auto-pie">
+                <EstadoGuardado
+                  error={avisoTareas?.tipo === "error" ? avisoTareas.texto : null}
+                  guardado={avisoTareas?.tipo === "ok"}
+                  pendiente={sucia}
+                  reposo="Sin cambios por guardar."
+                />
+                <button type="button" className="boton-guardar" disabled={!sucia || guardando} onClick={guardar}>
+                  {guardando ? "Guardando…" : "Guardar cambios"}
+                </button>
+              </footer>
+            </section>
+          )}
+        </div>
+      </>
     );
   }
 
-  if (apartado === "primer") {
-    return (
-      <div className="pagina-formulario">
-        {apartados}
-        <PrimerMensajeAutomatico />
-      </div>
-    );
-  }
-
-  if (apartado === "sin_respuesta") {
-    return (
-      <div className="pagina-formulario">
-        {apartados}
-        <SinRespuestaLlamada />
-      </div>
-    );
-  }
-
-  if (apartado === "seguimiento") {
-    return (
-      <div className="pagina-formulario">
-        {apartados}
-        <SeguimientoContactado />
-      </div>
-    );
-  }
-
-  if (apartado === "contrato") {
-    return (
-      <div className="pagina-formulario">
-        {apartados}
-        <ReglasContrato />
-      </div>
-    );
-  }
-
-  if (apartado === "vehiculo") {
-    return (
-      <div className="pagina-formulario">
-        {apartados}
-        <EtapasVehiculo />
-      </div>
-    );
-  }
-
-  if (error) return <Alerta tipo="error">{error}</Alerta>;
-  if (!datos) return <Cargador />;
-
-  const info = PESTANAS.find((p) => p.tipo === pestana)!;
-  const cuenta = (e: EtapaApi) => (borradores[e.id] ?? []).length;
+  let contenido: ReactNode;
+  if (apartado === "definir") contenido = <DefinirCampanas />;
+  else if (apartado === "primer") contenido = <PrimerMensajeAutomatico />;
+  else if (apartado === "sin_respuesta") contenido = <SinRespuestaLlamada />;
+  else if (apartado === "seguimiento") contenido = <SeguimientoContactado />;
+  else if (apartado === "contrato") contenido = <ReglasContrato />;
+  else if (apartado === "vehiculo") contenido = <EtapasVehiculo />;
+  else contenido = vistaEstados();
 
   return (
-    <div className="pagina-formulario">
+    <div className="pagina-formulario pt-automatizaciones">
       {apartados}
-      <p className="pestana-descripcion">
-        Define qué pasa cuando un lead entra a cada estado. Las tareas y preguntas se asignan solas al ejecutivo encargado de ese
-        lead.
-      </p>
-
-      <div className="auto">
-        <nav className="auto-etapas" aria-label="Estados del lead">
-          {datos.etapas.map((e) => (
-            <button
-              key={e.id}
-              type="button"
-              className={`auto-etapa${e.id === etapaId ? " auto-etapa-activa" : ""}`}
-              style={{ "--etapa": e.color } as CSSProperties}
-              onClick={() => setEtapaId(e.id)}
-            >
-              <span className="auto-etapa-punto" />
-              <span className="auto-etapa-nombre">{e.nombre}</span>
-              {cuenta(e) > 0 && <span className="auto-etapa-cuenta">{cuenta(e)}</span>}
-              {sucias.has(e.id) && <span className="auto-etapa-sucia" title="Cambios sin guardar" />}
-            </button>
-          ))}
-        </nav>
-
-        {etapa && (
-          <section className="auto-panel">
-            <header className="auto-panel-cab">
-              <div>
-                <h2>
-                  Cuando entra a <span style={{ color: etapa.color }}>{etapa.nombre}</span>
-                </h2>
-                <p>{info.ayuda}</p>
-              </div>
-              <button type="button" className="boton-guardar" disabled={!sucia || guardando} onClick={guardar}>
-                {guardando ? "Guardando…" : "Guardar cambios"}
-              </button>
-            </header>
-
-            {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
-
-            {etapa.tipo === "abierta" && (
-              <div className="auto-sla">
-                <label className="auto-campo">
-                  <span>Tiempo máximo en este estado (horas)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    className="auto-input"
-                    placeholder="Sin límite"
-                    value={sla[etapa.id] ?? (etapa.tiempo_max_horas ?? "")}
-                    onChange={(e) => setSla((s) => ({ ...s, [etapa.id]: e.target.value }))}
-                  />
-                </label>
-                <button type="button" className="boton-secundario-claro" onClick={() => guardarSla(etapa)}>
-                  Guardar tiempo
-                </button>
-                <small>Pasado ese tiempo, la oportunidad aparece como fuera de SLA en el embudo y en el reporte.</small>
-              </div>
-            )}
-
-            <div className="auto-pestanas" role="tablist">
-              {PESTANAS.map((p) => {
-                const n = items.filter((i) => i.tipo === p.tipo).length;
-                return (
-                  <button
-                    key={p.tipo}
-                    type="button"
-                    role="tab"
-                    aria-selected={pestana === p.tipo}
-                    className={`auto-pestana${pestana === p.tipo ? " auto-pestana-activa" : ""}`}
-                    onClick={() => setPestana(p.tipo)}
-                  >
-                    {p.titulo}
-                    {n > 0 && <span className="auto-pestana-n">{n}</span>}
-                  </button>
-                );
-              })}
-            </div>
-
-            {delTipo.length === 0 && <p className="auto-vacio">{info.vacio}</p>}
-
-            {delTipo.map((a) => (
-              <article key={a.clave} className="auto-tarjeta">
-                <div className="auto-tarjeta-cab">
-                  <input
-                    type="text"
-                    className="auto-input auto-nombre"
-                    placeholder="Nombre de la automatización"
-                    value={a.nombre}
-                    maxLength={120}
-                    onChange={(e) => actualizar(a.clave, { nombre: e.target.value })}
-                  />
-                  <Interruptor etiqueta={a.activa ? "Activa" : "Apagada"} activo={a.activa} onChange={(v) => actualizar(a.clave, { activa: v })} />
-                  <button
-                    type="button"
-                    className="auto-quitar"
-                    aria-label="Quitar automatización"
-                    onClick={() => cambiar((prev) => prev.filter((i) => i.clave !== a.clave))}
-                  >
-                    <IconoXMarca className="icono-inline" />
-                  </button>
-                </div>
-
-                <Disparo
-                  evento={a.evento}
-                  cfg={a.config}
-                  onEvento={(evento) => actualizar(a.clave, { evento })}
-                  onCfg={(c) => actualizarCfg(a.clave, c)}
-                />
-
-                {a.tipo === "tarea" && <EditorTarea cfg={a.config} onCambio={(c) => actualizarCfg(a.clave, c)} />}
-                {a.tipo === "pregunta" && (
-                  <EditorPregunta cfg={a.config} destinos={datos.destinos} onCambio={(c) => actualizarCfg(a.clave, c)} />
-                )}
-              </article>
-            ))}
-
-            <button type="button" className="boton-secundario-claro auto-agregar" onClick={agregar}>
-              Agregar {pestana === "tarea" ? "tarea" : "pregunta"}
-            </button>
-          </section>
-        )}
-      </div>
+      {contenido}
     </div>
   );
 }
@@ -412,7 +453,7 @@ function CampoHoras({ valor, onChange, etiqueta }: { valor: unknown; onChange: (
         type="number"
         min={0}
         className="auto-input"
-        placeholder="Sin vencimiento"
+        placeholder="Sin plazo"
         value={typeof valor === "number" ? valor : ""}
         onChange={(e) => onChange(e.target.value === "" ? null : Math.max(0, Math.floor(Number(e.target.value))))}
       />
@@ -445,7 +486,7 @@ function EditorTarea({ cfg, onCambio }: { cfg: Cfg; onCambio: (c: Cfg) => void }
           onChange={(e) => onCambio({ descripcion: e.target.value })}
         />
       </label>
-      <CampoHoras etiqueta="Vence a las (horas)" valor={cfg.vence_horas} onChange={(v) => onCambio({ vence_horas: v })} />
+      <CampoHoras etiqueta="Plazo para hacerla (horas desde que se crea)" valor={cfg.vence_horas} onChange={(v) => onCambio({ vence_horas: v })} />
     </div>
   );
 }
@@ -524,7 +565,7 @@ function EditorPregunta({
           />
         </label>
       )}
-      <CampoHoras etiqueta="Vence a las (horas)" valor={cfg.vence_horas} onChange={(v) => onCambio({ vence_horas: v })} />
+      <CampoHoras etiqueta="Plazo para responderla (horas desde que se crea)" valor={cfg.vence_horas} onChange={(v) => onCambio({ vence_horas: v })} />
       <div className="auto-campo auto-campo-casilla">
         <Interruptor etiqueta="Respuesta obligatoria" activo={cfg.obligatoria === true} onChange={(v) => onCambio({ obligatoria: v })} />
       </div>
@@ -547,7 +588,7 @@ function Disparo({
   return (
     <div className="auto-cuerpo auto-disparo">
       <label className="auto-campo">
-        <span>Cuándo se dispara</span>
+        <span>Cuándo se crea</span>
         <select className="auto-input" value={evento} onChange={(e) => onEvento(e.target.value as Evento)}>
           <option value="entra_etapa">Al entrar al estado</option>
           <option value="tiempo_en_etapa">Después de un tiempo en el estado</option>
@@ -573,7 +614,10 @@ function Disparo({
             <Interruptor etiqueta="Aplicar también a los que ya están en el estado" activo={cfg.aplicar_a_existentes === true} onChange={(v) => onCfg({ aplicar_a_existentes: v })} />
           </div>
           {cfg.aplicar_a_existentes === true && (
-            <p className="auto-campo-ancho rep-ayuda">Cuidado: se creará una tarea por cada lead que ya esté en el estado y lleve ese tiempo.</p>
+            <p className="auto-campo-ancho pt-auto-cuidado">
+              <IconoAlerta className="icono-inline" />
+              Cuidado: se creará una tarea por cada lead que ya esté en el estado y lleve ese tiempo.
+            </p>
           )}
         </>
       )}

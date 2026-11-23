@@ -6,7 +6,18 @@
   /* Marca */
   --marca: #493f91;
   --marca-anillo: rgba(73, 63, 145, 0.2);   /* #493F9133 del diseño */
-  --marca-fuerte: #3c3479;
+  /* Tonos derivados: se recalculan solos cuando el portal pone el color de
+     la sucursal en --marca (PortalProvider lo escribe en <html>). */
+  --marca-fuerte: color-mix(in srgb, var(--marca) 84%, #000);
+  --marca-claro: color-mix(in srgb, var(--marca) 65%, #fff);
+  --marca-suave: color-mix(in srgb, var(--marca) 8%, #fff);
+  --marca-borde: color-mix(in srgb, var(--marca) 35%, #fff);
+
+  /* Estados: nunca el color de la marca (la marca de una sucursal puede ser roja) */
+  --peligro: #b42318;     --peligro-suave: #fef3f2;  --peligro-borde: #fecdca;
+  --aviso: #b54708;       --aviso-suave: #fffaeb;    --aviso-borde: #fedf89;
+  --exito: #067647;       --exito-suave: #ecfdf3;    --exito-borde: #abefc6;
+  --info: #175cd3;        --info-suave: #eff8ff;     --info-borde: #b2ddff;
 
   /* Escala de grises de Tailwind (equivalentes sRGB de los oklch) */
   --gris-50: #f9fafb;
@@ -17,6 +28,7 @@
   --gris-500: #6b7280;
   --gris-600: #4b5563;
   --gris-700: #374151;
+  --gris-800: #1f2937;
   --gris-900: #111827;
   --noche: #0b0f19;
   --lienzo: #f8fafc;

@@ -69,7 +69,7 @@ export default function MenuVistas({ sucursalId, capturar, aplicar, onError }: P
   return (
     <>
       <button ref={ancla} type="button" className="boton-secundario-claro pf-accion" onClick={() => setAbierto((v) => !v)} aria-haspopup="menu" aria-expanded={abierto}>
-        Vistas{vistas.length > 0 ? ` (${vistas.length})` : ""}
+        Vistas guardadas{vistas.length > 0 ? ` (${vistas.length})` : ""}
         <IconoChevron className="icono-inline" />
       </button>
       {abierto && (

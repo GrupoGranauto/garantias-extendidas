@@ -1,0 +1,246 @@
+/* Portal de sucursal: tareas. Se carga después de formulario.css, así que gana a igual especificidad. */
+
+/* ---------- Descripción y barra (segmentado a la izquierda, ejecutivo a la derecha) ---------- */
+.pt-tareas .pt-tareas-intro { margin: 0 0 12px; max-width: 90ch; font-size: 13px; line-height: 1.5; color: var(--gris-500); }
+
+.pt-tareas .pt-tareas-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  margin-bottom: 16px;
+}
+
+.pt-tareas .pt-tareas-vista { height: 32px; box-sizing: border-box; }
+.pt-tareas .pt-tareas-segmento { height: 26px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+.pt-tareas .pt-tareas-segmento.vista-opcion-activa { font-weight: 600; }
+.pt-tareas .pt-tareas-cuenta {
+  min-width: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  color: var(--gris-600);
+  background: var(--gris-200);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-tareas .pt-tareas-segmento.vista-opcion-activa .pt-tareas-cuenta { background: var(--gris-100); color: var(--gris-700); }
+
+.pt-tareas .pt-tareas-ejecutivo {
+  height: 32px;
+  min-width: 220px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--gris-800);
+  background: #fff;
+  border: 1px solid var(--gris-300);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.pt-tareas .pt-tareas-ejecutivo:hover { border-color: var(--gris-400); }
+
+.pt-tareas .pt-tareas-aviso { margin: 0 0 12px; font-size: 12px; color: var(--gris-500); }
+
+/* ---------- Grupos por vencimiento ---------- */
+.pt-tareas .pt-tareas-grupo {
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid var(--gris-200);
+  border-radius: 10px;
+}
+
+/* Encabezado pegado debajo de la topbar mientras se recorre el grupo (sin overflow en la tarjeta: lo rompería) */
+.pt-tareas .pt-tareas-grupo-cab {
+  position: sticky;
+  top: var(--topbar-alto, 58px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gris-500);
+  background: var(--gris-50);
+  border-bottom: 1px solid var(--gris-200);
+  border-radius: 9px 9px 0 0;
+}
+/* Punto de estado: rojo para lo vencido, ámbar para lo de hoy */
+.pt-tareas .pt-tareas-grupo-vencidas::before,
+.pt-tareas .pt-tareas-grupo-hoy::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--peligro); }
+.pt-tareas .pt-tareas-grupo-hoy::before { background: var(--aviso); }
+
+.pt-tareas .pt-tareas-grupo-cuenta {
+  min-width: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--gris-600);
+  background: var(--gris-200);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Filas compactas ---------- */
+/* Las filas comparten columnas (subgrid) para que vencimiento y acciones queden alineados en todo el grupo */
+.pt-tareas .pt-tareas-lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pt-tareas .pt-tareas-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--gris-100);
+  transition: background var(--duracion) var(--curva);
+}
+.pt-tareas .pt-tareas-fila:hover { background: var(--gris-50); }
+.pt-tareas .pt-tareas-fila:last-child { border-bottom: 0; border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
+.pt-tareas .pt-tareas-grupo-plano .pt-tareas-fila:first-child { border-top-left-radius: 9px; border-top-right-radius: 9px; }
+
+.pt-tareas .pt-tareas-principal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pt-tareas .pt-tareas-linea { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pt-tareas .pt-tareas-cliente {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gris-900);
+}
+.pt-tareas .pt-tareas-principal:hover .pt-tareas-cliente { text-decoration: underline; text-underline-offset: 2px; }
+
+.pt-tareas .pt-tareas-tipo {
+  flex: none;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gris-600);
+  background: var(--gris-100);
+  border: 1px solid var(--gris-200);
+  border-radius: 999px;
+}
+
+.pt-tareas .pt-tareas-que,
+.pt-tareas .pt-tareas-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pt-tareas .pt-tareas-que { font-size: 13px; color: var(--gris-500); }
+.pt-tareas .pt-tareas-que-titulo { font-weight: 500; color: var(--gris-700); }
+.pt-tareas .pt-tareas-meta { font-size: 12px; color: var(--gris-500); }
+.pt-tareas .pt-tareas-vin { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+.pt-tareas .pt-tareas-nota { margin-top: 2px; font-size: 12px; color: var(--gris-700); }
+
+/* ---------- Vencimiento ---------- */
+.pt-tareas .pt-tareas-cuando { display: flex; align-items: center; min-width: 0; }
+.pt-tareas .pt-tareas-vence {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gris-600);
+  background: var(--gris-100);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pt-tareas .pt-tareas-vence svg { width: 12px; height: 12px; flex: none; }
+.pt-tareas .pt-tareas-vence-tarde { color: var(--peligro); background: var(--peligro-suave); border-color: var(--peligro-borde); }
+.pt-tareas .pt-tareas-vence-hoy { color: var(--aviso); background: var(--aviso-suave); border-color: var(--aviso-borde); }
+
+.pt-tareas .pt-tareas-hecha-el { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gris-600); white-space: nowrap; }
+.pt-tareas .pt-tareas-hecha-el svg { width: 12px; height: 9px; flex: none; color: var(--exito); }
+
+/* ---------- Acciones: «Hecha» secundario, «Descartar» fantasma ---------- */
+.pt-tareas .pt-tareas-acciones { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+.pt-tareas .pt-tareas-boton {
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gris-800);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.pt-tareas .pt-tareas-boton svg { width: 14px; height: 14px; flex: none; }
+.pt-tareas .pt-tareas-hecha svg { width: 13px; height: 10px; }
+.pt-tareas .pt-tareas-hecha:hover:not(:disabled) { color: var(--exito); background: var(--exito-suave); border-color: var(--exito-borde); }
+.pt-tareas .pt-tareas-boton:disabled { color: var(--gris-400); }
+
+.pt-tareas .pt-tareas-descartar {
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--gris-600);
+  background: transparent;
+  border-color: transparent;
+  border-radius: 8px;
+}
+.pt-tareas .pt-tareas-descartar:hover:not(:disabled) { color: var(--gris-900); background: var(--gris-100); border-color: transparent; }
+.pt-tareas .pt-tareas-descartar:disabled { color: var(--gris-400); background: transparent; border-color: transparent; }
+
+.pt-tareas .pt-tareas-respuesta {
+  width: 200px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--gris-800);
+  background: #fff;
+  border: 1px solid var(--gris-300);
+  border-radius: 8px;
+}
+
+.pt-tareas .pt-tareas-error { grid-column: 1 / -1; }
+
+/* ---------- Pantallas angostas: la fila se apila ---------- */
+@media (max-width: 760px) {
+  .pt-tareas .pt-tareas-barra { flex-direction: column; align-items: stretch; }
+  .pt-tareas .pt-tareas-vista { align-self: flex-start; }
+  .pt-tareas .pt-tareas-ejecutivo { width: 100%; min-width: 0; }
+
+  .pt-tareas .pt-tareas-lista { display: block; }
+  .pt-tareas .pt-tareas-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; }
+  .pt-tareas .pt-tareas-principal { flex: 1 1 100%; }
+  .pt-tareas .pt-tareas-cuando:empty { display: none; }
+  .pt-tareas .pt-tareas-acciones { flex-wrap: wrap; margin-left: auto; }
+  .pt-tareas .pt-tareas-acciones:empty { display: none; }
+  .pt-tareas .pt-tareas-respuesta { flex: 1 1 100%; width: auto; }
+  .pt-tareas .pt-tareas-error { flex: 1 1 100%; }
+}

@@ -2,6 +2,9 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
 import ModalConfirmar from "../componentes/ModalConfirmar";
+import BotonCopiar from "../componentes/BotonCopiar";
+import EstadoGuardado from "../componentes/EstadoGuardado";
+import { IconoBaseDatos, IconoCheck, IconoMas, IconoOjo, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { useSucursal } from "./SucursalEditLayout";
 
@@ -41,8 +44,8 @@ const TIPOS: { valor: Tipo; etiqueta: string }[] = [
 ];
 
 const ORIGENES: { valor: Origen; etiqueta: string }[] = [
-  { valor: "api", etiqueta: "API" },
-  { valor: "back", etiqueta: "Back" },
+  { valor: "api", etiqueta: "Sistema (API)" },
+  { valor: "back", etiqueta: "Personal" },
 ];
 
 const EJEMPLO_POR_TIPO: Record<Tipo, unknown> = {
@@ -112,26 +115,6 @@ function nuevaFila(): FilaCampo {
   };
 }
 
-function BotonCopiar({ texto }: { texto: string }) {
-  const [copiado, setCopiado] = useState(false);
-
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 1500);
-    } catch {
-      // portapapeles bloqueado: no hay mucho más que hacer
-    }
-  }
-
-  return (
-    <button type="button" className="boton-tenue" onClick={copiar}>
-      {copiado ? "Copiado" : "Copiar"}
-    </button>
-  );
-}
-
 export default function SucursalBaseDatos() {
   const { sucursal } = useSucursal();
 
@@ -143,6 +126,7 @@ export default function SucursalBaseDatos() {
   const [enviando, setEnviando] = useState(false);
   const [confirmacion, setConfirmacion] = useState<"eliminar" | "regenerar" | null>(null);
   const [enviandoConfirmacion, setEnviandoConfirmacion] = useState(false);
+  const [verKey, setVerKey] = useState(false);
 
   const [nombreVisible, setNombreVisible] = useState("");
   const [nombreTecnico, setNombreTecnico] = useState("");
@@ -291,22 +275,36 @@ export default function SucursalBaseDatos() {
 
   if (entidad?.configurado && entidad.nombre_tecnico === "crm_v_oportunidades") {
     return (
-      <p className="pestana-descripcion">
-        Esta sucursal usa el modelo relacional del CRM: contactos, vehículos, oportunidades, etapas e
-        historial viven en tablas propias y se alimentan desde BigQuery. Sus columnas ya no se definen aquí.
-      </p>
+      <div className="suc-info">
+        <span className="suc-marcador-icono">
+          <IconoBaseDatos />
+        </span>
+        <div>
+          <strong>Esta sucursal usa el modelo del CRM</strong>
+          <p>
+            Contactos, vehículos, oportunidades, etapas e historial tienen su propia estructura y se cargan
+            automáticamente desde la fuente de datos del grupo. Sus columnas ya no se definen aquí.
+          </p>
+        </div>
+      </div>
     );
   }
 
   const mostrarFormulario = !entidad?.configurado || editando;
   const origenApiUrl = `${window.location.origin}/api/entidades/${sucursal.id}`;
   const camposApi = (entidad?.campos ?? []).filter((c) => c.origen !== "back");
+  const etiquetaTipo = (tipo: Tipo) => TIPOS.find((t) => t.valor === tipo)?.etiqueta ?? tipo;
+  const cuerpoEjemplo = JSON.stringify(
+    Object.fromEntries(camposApi.map((c) => [c.nombre_tecnico, EJEMPLO_POR_TIPO[c.tipo]])),
+    null,
+    2,
+  );
 
   return (
     <>
       <p className="pestana-descripcion">
-        Define la entidad principal de esta sucursal (por ejemplo, sus garantías o citas): sus campos
-        generan una tabla real, lista para recibir datos por API.
+        Define la información principal de esta sucursal (por ejemplo, sus garantías o citas): cada campo es una
+        columna de su tabla, lista para recibir datos por API.
       </p>
 
       {error && (
@@ -324,30 +322,63 @@ export default function SucursalBaseDatos() {
       {entidad?.configurado && !editando && (
         <section className="seccion">
           <div className="seccion-info">
-            <h2>Entidad de la sucursal</h2>
-            <p>Solo una por sucursal. Edítala para cambiar su estructura, o elimínala para crear otra.</p>
+            <h2>Estructura</h2>
+            <p>Solo una por sucursal. Edítala para agregar o ajustar campos.</p>
           </div>
           <div className="seccion-campos">
-            <div className="tarjeta-entidad">
+            <div className="suc-entidad">
               <div>
                 <strong>{entidad.nombre_visible}</strong>
                 <div className="tarjeta-entidad-meta">
                   <code>{entidad.nombre_tecnico}</code>
                   <span>
-                    {(entidad.campos ?? []).length} campos ·{" "}
-                    {entidad.creado_en ? new Date(entidad.creado_en).toLocaleDateString() : ""}
+                    {(entidad.campos ?? []).length} campos
+                    {entidad.creado_en &&
+                      ` · creada el ${new Date(entidad.creado_en).toLocaleDateString("es-MX", { dateStyle: "medium" })}`}
                   </span>
                 </div>
               </div>
-              <div className="pagina-acciones">
-                <button type="button" className="boton-tenue" onClick={iniciarEdicion}>
-                  Editar
-                </button>
-                <button type="button" className="boton-tenue boton-peligro" onClick={() => setConfirmacion("eliminar")}>
-                  Eliminar
-                </button>
-              </div>
+              <button type="button" className="boton-secundario-claro" onClick={iniciarEdicion}>
+                Editar estructura
+              </button>
             </div>
+
+            {(entidad.campos ?? []).length > 0 && (
+              <div className="suc-tabla-mini-envoltura">
+                <table className="suc-tabla-mini">
+                  <thead>
+                    <tr>
+                      <th>Campo</th>
+                      <th>Nombre interno</th>
+                      <th>Tipo</th>
+                      <th>Quién lo llena</th>
+                      <th>Obligatorio</th>
+                      <th>Visible</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(entidad.campos ?? []).map((c) => (
+                      <tr key={c.nombre_tecnico}>
+                        <td>{c.nombre_visible}</td>
+                        <td>
+                          <code>{c.nombre_tecnico}</code>
+                        </td>
+                        <td>{etiquetaTipo(c.tipo)}</td>
+                        <td>{c.origen === "back" ? "Personal" : "Sistema (API)"}</td>
+                        <td>{c.requerido ? <SiNo si /> : <SiNo />}</td>
+                        <td>{c.visible ? <SiNo si /> : <SiNo />}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {entidad.columna_ejecutivo && (
+              <p className="campo-ayuda">
+                Los leads y chats se asignan por la columna <code>{entidad.columna_ejecutivo}</code>.
+              </p>
+            )}
           </div>
         </section>
       )}
@@ -357,8 +388,8 @@ export default function SucursalBaseDatos() {
         <form onSubmit={onSubmit}>
           <section className="seccion">
             <div className="seccion-info">
-              <h2>{editando ? "Editar entidad" : "1 · Nombra la entidad"}</h2>
-              <p>El nombre técnico se genera solo; puedes ajustarlo. Al editar, el nombre de la tabla no cambia.</p>
+              <h2>{editando ? "Editar estructura" : "1 · Nómbrala"}</h2>
+              <p>El nombre interno se genera solo; puedes ajustarlo. Al editar, el nombre de la tabla no cambia.</p>
             </div>
             <div className="seccion-campos">
               <div className="pareja-campos">
@@ -372,17 +403,18 @@ export default function SucursalBaseDatos() {
                     value={nombreVisible}
                     onChange={(e) => cambiarNombreVisible(e.target.value)}
                     placeholder="Citas"
+                    aria-required="true"
                   />
                 </div>
                 <div className="campo-formulario">
-                  <label htmlFor="entidad-tecnico">Nombre técnico (tabla)</label>
+                  <label htmlFor="entidad-tecnico">Nombre interno (tabla)</label>
                   <input
                     id="entidad-tecnico"
                     type="text"
                     value={nombreTecnico}
                     disabled={Boolean(entidad?.configurado)}
                     onChange={(e) => setNombreTecnico(aNombreTecnico(e.target.value))}
-                    style={{ fontFamily: "monospace" }}
+                    className="suc-mono"
                   />
                 </div>
               </div>
@@ -392,80 +424,100 @@ export default function SucursalBaseDatos() {
           <section className="seccion">
             <div className="seccion-info">
               <h2>2 · Define los campos</h2>
-              <p>Cada campo es una columna de la tabla. El id, las fechas y la auditoría se agregan solos.</p>
+              <p>
+                Cada campo es una columna. «Sistema» lo llena la API; «Personal» se captura a mano en el portal. El id,
+                las fechas y la auditoría se agregan solos.
+              </p>
             </div>
             <div className="seccion-campos">
-              {campos.map((campo) => (
-                <div className="fila-campo-entidad" key={campo.clave}>
-                  <input
-                    type="text"
-                    value={campo.nombre_visible}
-                    onChange={(e) => actualizarCampo(campo.clave, { nombre_visible: e.target.value })}
-                    placeholder="Nombre del campo"
-                  />
-                  <input
-                    type="text"
-                    value={campo.nombre_tecnico}
-                    disabled={campo.existente}
-                    onChange={(e) => actualizarCampo(campo.clave, { nombre_tecnico: aNombreTecnico(e.target.value) })}
-                    placeholder="nombre_tecnico"
-                    style={{ fontFamily: "monospace" }}
-                  />
-                  <select
-                    value={campo.tipo}
-                    onChange={(e) => actualizarCampo(campo.clave, { tipo: e.target.value as Tipo })}
-                  >
-                    {TIPOS.map((t) => (
-                      <option key={t.valor} value={t.valor}>
-                        {t.etiqueta}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={campo.origen}
-                    onChange={(e) => {
-                      const origen = e.target.value as Origen;
-                      // Un campo de origen Back se llena después, a mano: nunca puede ser obligatorio.
-                      actualizarCampo(campo.clave, origen === "back" ? { origen, requerido: false } : { origen });
-                    }}
-                    title="Origen: quién llena el campo"
-                  >
-                    {ORIGENES.map((o) => (
-                      <option key={o.valor} value={o.valor}>
-                        {o.etiqueta}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="campo-check-inline">
+              <div className="suc-campos-lista">
+                {campos.length > 0 && (
+                  <div className="fila-campo-entidad fila-campo-cabecera" aria-hidden="true">
+                    <span>Nombre visible</span>
+                    <span>Nombre interno</span>
+                    <span>Tipo</span>
+                    <span>Quién lo llena</span>
+                    <span>Obligatorio</span>
+                    <span>Visible</span>
+                    <span />
+                  </div>
+                )}
+
+                {campos.map((campo, i) => (
+                  <div className="fila-campo-entidad" key={campo.clave}>
                     <input
-                      type="checkbox"
-                      checked={campo.requerido}
-                      disabled={campo.origen === "back"}
-                      onChange={(e) => actualizarCampo(campo.clave, { requerido: e.target.checked })}
+                      type="text"
+                      value={campo.nombre_visible}
+                      onChange={(e) => actualizarCampo(campo.clave, { nombre_visible: e.target.value })}
+                      placeholder="Nombre del campo"
+                      aria-label={`Nombre visible del campo ${i + 1}`}
                     />
-                    Obligatorio
-                  </label>
-                  <label className="campo-check-inline" title="Si se desmarca, la columna no se muestra en el portal de la sucursal">
                     <input
-                      type="checkbox"
-                      checked={campo.visible}
-                      onChange={(e) => actualizarCampo(campo.clave, { visible: e.target.checked })}
+                      type="text"
+                      value={campo.nombre_tecnico}
+                      disabled={campo.existente}
+                      onChange={(e) => actualizarCampo(campo.clave, { nombre_tecnico: aNombreTecnico(e.target.value) })}
+                      placeholder="nombre_interno"
+                      className="suc-mono"
+                      aria-label={`Nombre interno del campo ${i + 1}`}
                     />
-                    Visible
-                  </label>
-                  <button
-                    type="button"
-                    className="boton-tenue"
-                    onClick={() => quitarCampo(campo.clave)}
-                    aria-label="Quitar campo"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
+                    <select
+                      value={campo.tipo}
+                      onChange={(e) => actualizarCampo(campo.clave, { tipo: e.target.value as Tipo })}
+                      aria-label={`Tipo del campo ${i + 1}`}
+                    >
+                      {TIPOS.map((t) => (
+                        <option key={t.valor} value={t.valor}>
+                          {t.etiqueta}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={campo.origen}
+                      onChange={(e) => {
+                        const origen = e.target.value as Origen;
+                        // Un campo de origen Back se llena después, a mano: nunca puede ser obligatorio.
+                        actualizarCampo(campo.clave, origen === "back" ? { origen, requerido: false } : { origen });
+                      }}
+                      aria-label={`Quién llena el campo ${i + 1}`}
+                    >
+                      {ORIGENES.map((o) => (
+                        <option key={o.valor} value={o.valor}>
+                          {o.etiqueta}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="campo-check-inline">
+                      <input
+                        type="checkbox"
+                        checked={campo.requerido}
+                        disabled={campo.origen === "back"}
+                        onChange={(e) => actualizarCampo(campo.clave, { requerido: e.target.checked })}
+                      />
+                      Obligatorio
+                    </label>
+                    <label className="campo-check-inline" title="Si se desmarca, la columna no se muestra en el portal de la sucursal">
+                      <input
+                        type="checkbox"
+                        checked={campo.visible}
+                        onChange={(e) => actualizarCampo(campo.clave, { visible: e.target.checked })}
+                      />
+                      Visible
+                    </label>
+                    <button
+                      type="button"
+                      className="boton-tenue boton-peligro boton-icono-sm"
+                      onClick={() => quitarCampo(campo.clave)}
+                      aria-label={`Quitar campo ${i + 1}`}
+                    >
+                      <IconoXMarca />
+                    </button>
+                  </div>
+                ))}
+              </div>
 
               {campos.length === 0 && (
-                <div className="marcador" style={{ minHeight: "auto", padding: "16px 14px" }}>
+                <div className="marcador" style={{ minHeight: "auto", padding: "16px 14px", marginTop: 0 }}>
                   <span>
                     Aún no agregas campos. Usa «Agregar campo» para empezar (por ejemplo: Cliente, Teléfono,
                     Fecha, Servicio).
@@ -473,9 +525,10 @@ export default function SucursalBaseDatos() {
                 </div>
               )}
 
-              <div>
+              <div className="suc-agregar">
                 <button type="button" className="boton-tenue" onClick={agregarCampo}>
-                  + Agregar campo
+                  <IconoMas />
+                  Agregar campo
                 </button>
               </div>
             </div>
@@ -490,7 +543,7 @@ export default function SucursalBaseDatos() {
               </p>
             </div>
             <div className="seccion-campos">
-              <div className="campo-formulario">
+              <div className="campo-formulario campo-ancho-medio">
                 <label htmlFor="columna-ejecutivo">Columna de Ejecutivo</label>
                 <select
                   id="columna-ejecutivo"
@@ -511,9 +564,14 @@ export default function SucursalBaseDatos() {
           </section>
 
           <footer className="barra-acciones">
-            <p>
-              Los campos marcados con <span className="obligatorio">*</span> son obligatorios.
-            </p>
+            <EstadoGuardado
+              error={error}
+              reposo={
+                <>
+                  Los campos marcados con <span className="obligatorio">*</span> son obligatorios.
+                </>
+              }
+            />
             <div className="pagina-acciones">
               {editando && (
                 <button type="button" className="boton-secundario-claro" onClick={() => setEditando(false)}>
@@ -521,7 +579,7 @@ export default function SucursalBaseDatos() {
                 </button>
               )}
               <button type="submit" className="boton-guardar" disabled={enviando}>
-                {enviando ? "Guardando…" : editando ? "Guardar cambios" : "Crear entidad"}
+                {enviando ? "Guardando…" : editando ? "Guardar cambios" : "Crear estructura"}
               </button>
             </div>
           </footer>
@@ -537,31 +595,42 @@ export default function SucursalBaseDatos() {
           </div>
           <div className="seccion-campos">
             <div className="campo-formulario">
-              <div className="campo-cabecera-fila">
-                <label>Método</label>
-              </div>
-              <p className="campo-ayuda">POST — no se copia, solo selecciónalo en Postman.</p>
-            </div>
-
-            <div className="campo-formulario">
-              <div className="campo-cabecera-fila">
-                <label>URL (un registro)</label>
+              <label htmlFor="api-url">URL (un registro)</label>
+              <div className="suc-endpoint">
+                <span className="suc-metodo">POST</span>
+                <input id="api-url" type="text" readOnly value={`${origenApiUrl}/registros`} />
                 <BotonCopiar texto={`${origenApiUrl}/registros`} />
               </div>
-              <input type="text" readOnly value={`${origenApiUrl}/registros`} className="campo-codigo" />
             </div>
 
             <div className="campo-formulario">
-              <div className="campo-cabecera-fila">
-                <label>API Key (header X-Api-Key)</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button type="button" className="boton-tenue" onClick={() => setConfirmacion("regenerar")}>
-                    Regenerar
-                  </button>
-                  <BotonCopiar texto={entidad.api_key} />
-                </div>
+              <label htmlFor="api-lote">URL (lote, hasta 5000)</label>
+              <div className="suc-endpoint">
+                <span className="suc-metodo">POST</span>
+                <input id="api-lote" type="text" readOnly value={`${origenApiUrl}/registros/lote`} />
+                <BotonCopiar texto={`${origenApiUrl}/registros/lote`} />
               </div>
-              <input type="text" readOnly value={entidad.api_key} className="campo-codigo" />
+              <p className="campo-ayuda">Mismo método y key. El cuerpo es un arreglo JSON de registros: [ {"{…}"}, {"{…}"} ].</p>
+            </div>
+
+            <div className="campo-formulario">
+              <label htmlFor="api-key">API Key (header X-Api-Key)</label>
+              <div className="suc-llave">
+                <input id="api-key" type={verKey ? "text" : "password"} readOnly value={entidad.api_key} />
+                <button
+                  type="button"
+                  className="boton-tenue boton-icono-sm"
+                  onClick={() => setVerKey((v) => !v)}
+                  aria-label={verKey ? "Ocultar API key" : "Mostrar API key"}
+                  title={verKey ? "Ocultar" : "Mostrar"}
+                >
+                  <IconoOjo abierto={!verKey} />
+                </button>
+                <BotonCopiar texto={entidad.api_key} etiqueta="Copiar" />
+                <button type="button" className="boton-tenue boton-peligro" onClick={() => setConfirmacion("regenerar")}>
+                  Regenerar
+                </button>
+              </div>
               <p className="campo-ayuda">
                 Es la credencial de esta sucursal. No caduca hasta que la regeneres; no la compartas.
               </p>
@@ -570,32 +639,32 @@ export default function SucursalBaseDatos() {
             <div className="campo-formulario">
               <div className="campo-cabecera-fila">
                 <label>Body (raw → JSON)</label>
-                <BotonCopiar
-                  texto={JSON.stringify(
-                    Object.fromEntries(camposApi.map((c) => [c.nombre_tecnico, EJEMPLO_POR_TIPO[c.tipo]])),
-                    null,
-                    2,
-                  )}
-                />
+                <BotonCopiar texto={cuerpoEjemplo} />
               </div>
-              <pre className="bloque-codigo">
-                {resaltarJson(
-                  JSON.stringify(
-                    Object.fromEntries(camposApi.map((c) => [c.nombre_tecnico, EJEMPLO_POR_TIPO[c.tipo]])),
-                    null,
-                    2,
-                  ),
-                )}
+              <pre className="bloque-codigo" aria-label="Ejemplo del cuerpo JSON">
+                {resaltarJson(cuerpoEjemplo)}
               </pre>
             </div>
+          </div>
+        </section>
+      )}
 
-            <div className="campo-formulario">
-              <div className="campo-cabecera-fila">
-                <label>URL (lote, hasta 5000)</label>
-                <BotonCopiar texto={`${origenApiUrl}/registros/lote`} />
+      {/* ---------- Zona de riesgo ---------- */}
+      {entidad?.configurado && !editando && (
+        <section className="seccion">
+          <div className="seccion-info">
+            <h2>Zona de riesgo</h2>
+            <p>Acciones que no se pueden deshacer.</p>
+          </div>
+          <div className="seccion-campos suc-riesgo">
+            <div className="suc-riesgo-fila">
+              <div>
+                <strong>Eliminar estructura</strong>
+                <span>Borra la tabla «{entidad.nombre_tecnico}» y todos sus datos.</span>
               </div>
-              <input type="text" readOnly value={`${origenApiUrl}/registros/lote`} className="campo-codigo" />
-              <p className="campo-ayuda">Mismo método y key. El cuerpo es un arreglo JSON de registros: [ {"{…}"}, {"{…}"} ].</p>
+              <button type="button" className="boton-tenue boton-peligro" onClick={() => setConfirmacion("eliminar")}>
+                Eliminar
+              </button>
             </div>
           </div>
         </section>
@@ -623,5 +692,18 @@ export default function SucursalBaseDatos() {
         onCancelar={() => setConfirmacion(null)}
       />
     </>
+  );
+}
+
+/** Marca de sí/no para la tabla de solo lectura. */
+function SiNo({ si }: { si?: boolean }) {
+  return si ? (
+    <span className="suc-si" aria-label="Sí">
+      <IconoCheck />
+    </span>
+  ) : (
+    <span className="suc-no" aria-label="No">
+      —
+    </span>
   );
 }

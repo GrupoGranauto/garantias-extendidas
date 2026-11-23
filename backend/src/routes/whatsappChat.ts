@@ -112,6 +112,53 @@ whatsappChatRouter.get("/sucursales/:id/whatsapp/conversaciones", async (req, re
   }
 });
 
+const FORMA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * La conversación de WhatsApp de una oportunidad, para la ficha del lead. A diferencia del listado del chat, no exige
+ * que el cliente haya contestado: también sale la que solo tiene plantillas enviadas. Se busca por el contacto de la
+ * oportunidad y, si la conversación todavía no está ligada, por su teléfono. Solo lectura.
+ * `ajena`: existe, pero la atiende otro ejecutivo (el asesor no la puede ver).
+ */
+whatsappChatRouter.get("/sucursales/:id/whatsapp/conversaciones/por-oportunidad/:oid", async (req, res, next) => {
+  try {
+    if (!FORMA_UUID.test(req.params.oid)) {
+      res.status(400).json({ error: "Oportunidad no válida." });
+      return;
+    }
+    const { rows } = await getPool().query(
+      `SELECT cv.id, cv.wa_id, cv.nombre_contacto, cv.ultimo_mensaje_en, cv.ultimo_mensaje_tipo, cv.ultimo_mensaje_texto,
+              cv.ultimo_mensaje_direccion, cv.ultimo_mensaje_estado, cv.ultimo_mensaje_cliente_en, cv.no_leidos, cv.resuelto,
+              cv.asignado_a, cv.creado_en, cv.contacto_id
+         FROM crm_oportunidades o
+         JOIN crm_contactos c ON c.id = o.contacto_id
+         JOIN whatsapp_conversaciones cv
+           ON cv.sucursal_id = o.sucursal_id
+          AND (cv.contacto_id = c.id
+               OR (length(right(regexp_replace(coalesce(c.telefono, ''), '\\D', '', 'g'), 10)) = 10
+                   AND right(regexp_replace(cv.wa_id, '\\D', '', 'g'), 10) = right(regexp_replace(coalesce(c.telefono, ''), '\\D', '', 'g'), 10)))
+        WHERE o.id = $1 AND o.sucursal_id = $2
+        ORDER BY (cv.contacto_id = c.id) DESC, cv.ultimo_mensaje_en DESC NULLS LAST
+        LIMIT 1`,
+      [req.params.oid, req.params.id],
+    );
+    const conversacion = rows[0] as Record<string, unknown> | undefined;
+    if (!conversacion) {
+      res.json({ conversacion: null, ajena: false });
+      return;
+    }
+    if (!puedeVerConversacion(req.perfil, (conversacion.asignado_a as string | null) ?? null)) {
+      res.json({ conversacion: null, ajena: true });
+      return;
+    }
+    const contactoId = conversacion.contacto_id as string | null;
+    const leads = contactoId ? await leadsDeContactos([contactoId]).catch(() => new Map()) : new Map();
+    res.json({ conversacion: { ...conversacion, lead: (contactoId && leads.get(contactoId)) || null }, ajena: false });
+  } catch (err) {
+    next(err);
+  }
+});
+
 async function obtenerConversacion(sucursalId: string, conversacionId: string) {
   const { data, error } = await getSupabase()
     .from("whatsapp_conversaciones")

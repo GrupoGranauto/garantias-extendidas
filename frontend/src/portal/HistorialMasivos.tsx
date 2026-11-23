@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import { IconoChevron } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { cuandoMasivo, type Masivo } from "./MasivosEnCurso";
 
@@ -17,6 +18,8 @@ type Destinatario = {
 };
 
 const ESTADO_MASIVO: Record<Masivo["estado"], string> = { enviando: "Enviando", terminado: "Terminado", detenido: "Detenido" };
+/** Tono de la pastilla de cada estado del masivo (detenido es un aviso, no un error). */
+const TONO_MASIVO: Record<Masivo["estado"], string> = { enviando: "info", terminado: "neutral", detenido: "aviso" };
 const ESTADO_ENVIO: Record<string, string> = {
   pendiente: "En cola",
   enviado: "Enviado",
@@ -60,7 +63,7 @@ export default function HistorialMasivos({ sucursalId }: { sucursalId: string })
     return (
       <div className="marcador">
         <strong>Todavía no hay masivos</strong>
-        <span>Se mandan desde la Base de Datos: elige las filas y usa «Enviar plantilla».</span>
+        <span>Se mandan desde Leads: elige las filas y usa «Enviar WhatsApp».</span>
       </div>
     );
 
@@ -73,11 +76,14 @@ export default function HistorialMasivos({ sucursalId }: { sucursalId: string })
             <th>Plantilla</th>
             <th>Lo mandó</th>
             <th>Estado</th>
-            <th>Enviados</th>
-            <th>Entregados</th>
-            <th>Leídos</th>
-            <th>Fallidos</th>
-            <th>Omitidos</th>
+            <th className="num">Enviados</th>
+            <th className="num">Entregados</th>
+            <th className="num">Leídos</th>
+            <th className="num">Fallidos</th>
+            <th className="num">Omitidos</th>
+            <th className="masivos-col-abrir">
+              <span className="masivos-oculto">Detalle</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -88,22 +94,25 @@ export default function HistorialMasivos({ sucursalId }: { sucursalId: string })
                 <td>{m.plantilla_nombre}</td>
                 <td>{m.automatico ? `Automático · ${m.campana_etiqueta ?? "primer mensaje"}` : (m.creado_por ?? "—")}</td>
                 <td>
-                  {ESTADO_MASIVO[m.estado]}
-                  {m.estado === "enviando" && m.pendientes > 0 ? ` (${m.pendientes} en cola)` : ""}
+                  <span className={`masivos-pastilla masivos-pastilla-${TONO_MASIVO[m.estado]}`}>{ESTADO_MASIVO[m.estado]}</span>
+                  {m.estado === "enviando" && m.pendientes > 0 && <span className="masivos-cola">{m.pendientes.toLocaleString("es-MX")} en cola</span>}
                 </td>
-                <td>{m.enviados.toLocaleString("es-MX")}</td>
-                <td>
-                  {m.entregados.toLocaleString("es-MX")} <small>{pct(m.entregados, m.enviados)}</small>
+                <td className="num">{m.enviados.toLocaleString("es-MX")}</td>
+                <td className="num">
+                  {m.entregados.toLocaleString("es-MX")} <small className="masivos-pct">{pct(m.entregados, m.enviados)}</small>
                 </td>
-                <td>
-                  {m.leidos.toLocaleString("es-MX")} <small>{pct(m.leidos, m.enviados)}</small>
+                <td className="num">
+                  {m.leidos.toLocaleString("es-MX")} <small className="masivos-pct">{pct(m.leidos, m.enviados)}</small>
                 </td>
-                <td>{m.fallidos.toLocaleString("es-MX")}</td>
-                <td>{m.omitidos.toLocaleString("es-MX")}</td>
+                <td className={`num${m.fallidos > 0 ? " masivos-fallidos" : ""}`}>{m.fallidos.toLocaleString("es-MX")}</td>
+                <td className="num">{m.omitidos.toLocaleString("es-MX")}</td>
+                <td className="masivos-col-abrir">
+                  <IconoChevron className="masivos-chevron" />
+                </td>
               </tr>
               {abierto === m.id && (
                 <tr className="masivos-detalle">
-                  <td colSpan={9}>
+                  <td colSpan={10}>
                     {m.nota && <Alerta tipo="error">No se pudo enviar: {m.nota}</Alerta>}
                     {(m.omitidos_resumen ?? []).length > 0 && (
                       <p className="masivos-resumen">

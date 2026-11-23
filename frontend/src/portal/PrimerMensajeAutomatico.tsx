@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import EstadoGuardado from "../componentes/EstadoGuardado";
+import { IconoAlerta, IconoChevron } from "../componentes/Iconos";
 import Interruptor from "../componentes/Interruptor";
 import { apiFetch } from "../lib/api";
 import { usePortal } from "./PortalProvider";
@@ -56,7 +58,7 @@ function cuando(fecha: string): string {
 const n = (v: number) => v.toLocaleString("es-MX");
 
 /**
- * Primer mensaje automático: lo único de WhatsApp que sale solo. Por campaña se elige la plantilla, los días de la semana y la
+ * Primer mensaje automático: el primer WhatsApp de cada campaña, que sale solo. Por campaña se elige la plantilla, los días de la semana y la
  * hora a partir de la cual sale; cada día permitido le llega a los leads de esa campaña que aún no lo reciben.
  */
 export default function PrimerMensajeAutomatico() {
@@ -104,19 +106,28 @@ export default function PrimerMensajeAutomatico() {
 
   return (
     <section className="pm">
-      <header className="pm-cabecera">
+      <header className="pt-auto-cab">
         <h2>Primer mensaje automático</h2>
-        <p>
-          Lo único de WhatsApp que sale solo. Cada día marcado, a partir de su hora, le llega el primer mensaje de la campaña a los
-          leads que aún no lo reciben y cumplen las reglas de la plantilla (por ejemplo, «Por contactar»). A cada lead le llega una
-          sola vez por campaña, aunque la base se reemplace cada día.
-        </p>
-        <p className="campo-ayuda">
-          Espera a que la base del día se actualice; si a las {datos.hora_sin_base} no se ha actualizado, sale con la que haya (si la
-          base lleva más de 36 horas sin actualizarse, no la espera). Nunca
-          sale fuera del horario de {datos.horario.inicio} a {datos.horario.fin}. Si Meta no lo entrega por su límite de mensajes de
-          marketing, se reintenta una sola vez el siguiente día permitido.
-        </p>
+        <p>El primer WhatsApp de cada campaña: sale solo los días marcados, a partir de la hora que elijas.</p>
+        <details className="pt-auto-ayuda">
+          <summary>
+            <IconoChevron className="icono-inline pt-auto-ayuda-flecha" />
+            Cómo funciona
+          </summary>
+          <div className="pt-auto-ayuda-cuerpo">
+            <p>
+              Cada día marcado, a partir de su hora, le llega el primer mensaje de la campaña a los leads que aún no lo reciben y
+              cumplen las reglas de la plantilla (por ejemplo, «Por contactar»). A cada lead le llega una sola vez por campaña, aunque
+              la base se reemplace cada día.
+            </p>
+            <p>
+              Espera a que la base del día se actualice; si a las {datos.hora_sin_base} no se ha actualizado, sale con la que haya (si la
+              base lleva más de 36 horas sin actualizarse, no la espera). Nunca
+              sale fuera del horario de {datos.horario.inicio} a {datos.horario.fin}. Si WhatsApp no lo entrega por su límite de mensajes de
+              marketing, se reintenta una sola vez el siguiente día permitido.
+            </p>
+          </div>
+        </details>
       </header>
 
       <div className="pm-tarjetas">
@@ -140,11 +151,38 @@ export default function PrimerMensajeAutomatico() {
           return (
             <article key={c.campana} className={`pm-tarjeta${c.activa ? " pm-tarjeta-activa" : ""}`}>
               <div className="pm-tarjeta-titulo">
-                <h3>
-                  {c.etiqueta} {enPrueba && <span className="pm-prueba">Modo prueba</span>}
-                </h3>
-                <Interruptor etiqueta={b.activa ? "Encendido" : "Apagado"} activo={b.activa} onChange={(v) => cambiar({ activa: v })} />
+                <h3>{c.etiqueta}</h3>
+                <Interruptor etiqueta={b.activa ? "Encendida" : "Apagada"} activo={b.activa} onChange={(v) => cambiar({ activa: v })} />
               </div>
+
+              {enPrueba && (
+                <p className="pt-auto-prueba">
+                  <IconoAlerta className="icono-inline" />
+                  Modo prueba: solo les llega a {c.telefonos_prueba.length === 1 ? "1 teléfono" : `${n(c.telefonos_prueba.length)} teléfonos`}.
+                </p>
+              )}
+
+              <div className="pm-estado">
+                {!c.activa ? (
+                  <span>Apagada: no sale nada solo.</span>
+                ) : c.esperando_base ? (
+                  <span>Hoy espera a que se actualice la base; a más tardar sale a las {datos.hora_sin_base}.</span>
+                ) : c.proximo ? (
+                  <span>
+                    Próximo envío: <strong>{cuando(c.proximo.fecha)}</strong> desde las {c.proximo.hora}.
+                  </span>
+                ) : null}
+                <span>
+                  Leads sin primer mensaje en esta campaña: <strong>{n(c.sin_primer_mensaje)}</strong>
+                </span>
+              </div>
+
+              {b.activa && !c.activa && c.sin_primer_mensaje > 0 && !b.prueba.trim() && (
+                <Alerta tipo="info">
+                  Al encenderla, en el próximo envío le llega a los {n(c.sin_primer_mensaje)} leads que hoy están sin primer mensaje, si
+                  cumplen las reglas de la plantilla.
+                </Alerta>
+              )}
 
               <div className="campo-formulario">
                 <label htmlFor={`pm-plantilla-${c.campana}`}>Plantilla del primer mensaje</label>
@@ -222,28 +260,6 @@ export default function PrimerMensajeAutomatico() {
                 <p className="campo-ayuda">Mientras haya alguno, el envío automático solo le llega a esos teléfonos. Sepáralos con coma.</p>
               </div>
 
-              <div className="pm-estado">
-                {!c.activa ? (
-                  <span>Apagado: no sale nada solo.</span>
-                ) : c.esperando_base ? (
-                  <span>Hoy espera a que se actualice la base; a más tardar sale a las {datos.hora_sin_base}.</span>
-                ) : c.proximo ? (
-                  <span>
-                    Próximo envío: <strong>{cuando(c.proximo.fecha)}</strong> desde las {c.proximo.hora}.
-                  </span>
-                ) : null}
-                <span>
-                  Leads sin primer mensaje en esta campaña: <strong>{n(c.sin_primer_mensaje)}</strong>
-                </span>
-              </div>
-
-              {b.activa && !c.activa && c.sin_primer_mensaje > 0 && !b.prueba.trim() && (
-                <Alerta tipo="info">
-                  Al encenderla, en el próximo envío le llega a los {n(c.sin_primer_mensaje)} leads que hoy están sin primer mensaje, si
-                  cumplen las reglas de la plantilla.
-                </Alerta>
-              )}
-
               {c.ultima && (
                 <div className="pm-ultima">
                   <span>
@@ -264,8 +280,8 @@ export default function PrimerMensajeAutomatico() {
                 </div>
               )}
 
-              {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
               <div className="pm-acciones">
+                <EstadoGuardado error={aviso?.tipo === "error" ? aviso.texto : null} guardado={aviso?.tipo === "ok"} pendiente={sucia} />
                 <button type="button" className="boton-guardar" disabled={!sucia || guardando === c.campana} onClick={() => guardar(c.campana)}>
                   {guardando === c.campana ? "Guardando…" : "Guardar"}
                 </button>

@@ -1,0 +1,226 @@
+/* Portal de sucursal: chat. Se carga después de formulario.css, así que gana a igual especificidad. */
+
+/* La bandeja va de orilla a orilla, pegada a la topbar y a la lateral: sin radio ni sombra de tarjeta. */
+.pt-chat.chat-inbox { border-radius: 0; box-shadow: none; }
+
+/* ---------- Lista de conversaciones ---------- */
+
+.pt-chat .chat-lista-cabecera { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; }
+
+.pt-chat .pt-chat-buscar { width: 100%; min-width: 0; height: 34px; }
+.pt-chat .pt-chat-buscar svg { width: 15px; height: 15px; flex: none; color: var(--gris-400); }
+
+.pt-chat .chat-tabs { border: 1px solid var(--gris-200); padding: 2px; }
+.pt-chat .chat-tab { padding: 5px 0; font-weight: 500; }
+.pt-chat .chat-tab:hover:not(.chat-tab-activo) { color: var(--gris-800); }
+.pt-chat .chat-tab-activo { font-weight: 600; }
+
+/* Contador: una línea de texto neutro, no una banda. «Sin leer» solo aparece (y resalta) si hay. */
+.pt-chat .pt-chat-contador {
+  align-items: center;
+  padding: 8px 16px;
+  background: none;
+  border-top: 1px solid var(--gris-100);
+  border-bottom: 1px solid var(--gris-100);
+  color: var(--gris-500);
+  font-size: 12px;
+  font-weight: 400;
+}
+.pt-chat .pt-chat-contador-sin-leer { color: var(--gris-900); font-weight: 600; }
+
+.pt-chat .pt-chat-sin-resultados { margin: 0; padding: 18px 16px; font-size: 12.5px; color: var(--gris-500); }
+
+.pt-chat .chat-item { align-items: flex-start; padding: 11px 16px; }
+.pt-chat .chat-item-activo,
+.pt-chat .chat-item-activo:hover { background: var(--gris-100); box-shadow: inset 3px 0 0 var(--marca); }
+
+/* Avatares neutros: el color de la marca queda para acciones y selección. */
+.pt-chat .chat-item-avatar {
+  width: 36px;
+  height: 36px;
+  background: var(--gris-200);
+  color: var(--gris-700);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.pt-chat .chat-item-fila strong { font-weight: 600; }
+.pt-chat .pt-chat-item-sin-leer .chat-item-fila strong { font-weight: 700; }
+.pt-chat .pt-chat-item-sin-leer .chat-item-telefono { color: var(--gris-800); }
+.pt-chat .pt-chat-item-sin-leer .chat-item-hora { color: var(--gris-700); font-weight: 600; }
+.pt-chat .chat-item-badge { background: var(--gris-800); }
+
+/* Tercera línea: campaña · estado · ejecutivo, para no abrir cada conversación. */
+.pt-chat .pt-chat-item-lead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--gris-500);
+}
+.pt-chat .pt-chat-item-lead-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pt-chat .pt-chat-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  flex: none;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pt-chat .pt-chat-chip-baja { background: var(--peligro-suave); color: var(--peligro); border: 1px solid var(--peligro-borde); }
+
+/* ---------- Hilo ---------- */
+
+.pt-chat .chat-hilo-panel { background: var(--gris-50); }
+
+.pt-chat .pt-chat-vacio { flex-direction: column; gap: 4px; padding: 24px; text-align: center; }
+.pt-chat .pt-chat-vacio-icono { width: 32px; height: 32px; margin-bottom: 8px; color: var(--gris-300); }
+.pt-chat .pt-chat-vacio strong { font-size: 14px; font-weight: 600; color: var(--gris-800); }
+.pt-chat .pt-chat-vacio span { max-width: 320px; font-size: 13px; color: var(--gris-500); }
+
+.pt-chat .pt-chat-cabecera { flex-wrap: wrap; gap: 10px 12px; padding: 12px 18px; }
+.pt-chat .pt-chat-cabecera .chat-hilo-cabecera-datos strong { font-size: 14px; font-weight: 600; }
+.pt-chat .pt-chat-lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--gris-600);
+}
+.pt-chat .pt-chat-lead.chat-lead-sin { color: var(--gris-500); }
+
+.pt-chat .pt-chat-cabecera-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+.pt-chat .pt-chat-accion { height: 32px; padding: 0 12px; font-size: 12.5px; }
+.pt-chat .pt-chat-accion svg { width: 14px; height: 14px; flex: none; }
+
+/* Ventana de 24 h abierta: es buena noticia, va como pastilla informativa (aviso cuando quedan menos de 2 h). */
+.pt-chat .pt-chat-ventana {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--info-borde);
+  border-radius: 999px;
+  background: var(--info-suave);
+  color: var(--info);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pt-chat .pt-chat-ventana svg { width: 13px; height: 13px; flex: none; }
+.pt-chat .pt-chat-ventana-poca { border-color: var(--aviso-borde); background: var(--aviso-suave); color: var(--aviso); }
+
+/* Volver a la lista: solo en pantallas chicas (ver media query). */
+.pt-chat .pt-chat-volver {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin-left: -6px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--gris-700);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pt-chat .pt-chat-volver:hover { background: var(--gris-100); color: var(--gris-900); }
+.pt-chat .pt-chat-volver svg { width: 16px; height: 16px; transform: rotate(180deg); }
+
+.pt-chat .chat-burbuja-error { display: inline-flex; align-items: center; color: var(--peligro); }
+.pt-chat .chat-burbuja-error svg { width: 13px; height: 13px; }
+.pt-chat .chat-burbuja-motivo { border-top-color: var(--peligro-borde); color: var(--peligro); }
+
+/* ---------- Compositor ---------- */
+
+.pt-chat .pt-chat-ventana-cerrada {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--aviso-borde);
+  background: var(--aviso-suave);
+  color: var(--aviso);
+  font-size: 12.5px;
+}
+.pt-chat .pt-chat-ventana-cerrada-icono { width: 16px; height: 16px; flex: none; align-self: flex-start; margin-top: 1px; }
+.pt-chat .pt-chat-ventana-cerrada-texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.pt-chat .pt-chat-ventana-cerrada-texto strong { font-weight: 600; }
+.pt-chat .pt-chat-ventana-cerrada-texto span { color: var(--gris-700); }
+.pt-chat .pt-chat-ventana-cerrada-boton { flex: none; height: 32px; padding: 0 14px; font-size: 12.5px; }
+.pt-chat .pt-chat-ventana-cerrada-boton svg { width: 14px; height: 14px; }
+
+.pt-chat .chat-plantillas-picker { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); }
+.pt-chat .pt-chat-picker-cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--gris-100);
+  background: var(--gris-50);
+  font-size: 12px;
+  color: var(--gris-500);
+}
+.pt-chat .pt-chat-picker-cabecera strong { font-size: 12.5px; font-weight: 600; color: var(--gris-800); }
+
+/* Fila del compositor: todo a 38 px de alto y con el mismo radio. */
+.pt-chat .chat-composer-fila { gap: 8px; }
+.pt-chat .chat-adjunto-boton { width: 38px; height: 38px; border-color: var(--gris-300); border-radius: 8px; }
+.pt-chat .chat-adjunto-boton:hover:not(:disabled) { color: var(--gris-800); }
+.pt-chat .chat-adjunto-boton:disabled { color: var(--gris-300); border-color: var(--gris-200); background: var(--gris-50); cursor: not-allowed; }
+.pt-chat .pt-chat-boton-plantilla { flex: none; height: 38px; padding: 0 12px; border-radius: 8px; font-size: 13px; }
+.pt-chat .pt-chat-boton-plantilla svg { width: 15px; height: 15px; flex: none; }
+.pt-chat .chat-composer .pt-chat-borrador { min-width: 0; height: 38px; padding: 0 12px; border-color: var(--gris-300); border-radius: 8px; }
+.pt-chat .pt-chat-enviar { flex: none; height: 38px; padding: 0 18px; border-radius: 8px; }
+
+/* ---------- Pantallas chicas: la lista o el hilo, no los dos ---------- */
+
+@media (max-width: 900px) {
+  /* Mismo truco de márgenes negativos, con el padding de .panel-contenido en móvil. */
+  .pt-chat.chat-inbox { margin: -18px -16px -48px; height: calc(100dvh - var(--topbar-alto)); }
+
+  .pt-chat .chat-lista { width: 100%; border-right: 0; }
+  .pt-chat.pt-chat-con-hilo .chat-lista { display: none; }
+  .pt-chat:not(.pt-chat-con-hilo) .chat-hilo-panel { display: none; }
+
+  .pt-chat .pt-chat-volver { display: inline-flex; }
+  .pt-chat .pt-chat-cabecera { padding: 10px 12px; }
+  .pt-chat .pt-chat-cabecera-acciones { width: 100%; margin-left: 0; justify-content: flex-start; }
+
+  .pt-chat .chat-hilo-mensajes { padding: 12px; }
+  .pt-chat .chat-burbuja { max-width: 85%; }
+  .pt-chat .chat-composer { padding: 10px 12px; }
+
+  .pt-chat .pt-chat-ventana-cerrada { flex-wrap: wrap; }
+  .pt-chat .pt-chat-ventana-cerrada-boton { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .pt-chat .chat-composer-fila { gap: 6px; }
+  .pt-chat .pt-chat-boton-plantilla { padding: 0 11px; }
+  .pt-chat .pt-chat-boton-plantilla-texto { display: none; }
+  .pt-chat .pt-chat-enviar { padding: 0 14px; }
+  .pt-chat .pt-chat-ventana { white-space: normal; height: auto; min-height: 26px; padding: 4px 10px; }
+}

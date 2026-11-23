@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { IconoFlecha, IconoMensaje, IconoTareas, IconoUsuarios, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 
 type Opcion = { valor: string; color: string; tipo?: string };
@@ -72,7 +73,7 @@ export default function AccionesMasivas({
   return (
     <div className="masivo" role="region" aria-label="Acciones sobre la selección">
       <div className="masivo-fila">
-        <strong>
+        <strong className="bd-masivo-conteo">
           {ids.length.toLocaleString("es-MX")} {ids.length === 1 ? "seleccionada" : "seleccionadas"}
         </strong>
         {onElegirTodas && total !== undefined && total > ids.length && (
@@ -80,27 +81,51 @@ export default function AccionesMasivas({
             Elegir las {total.toLocaleString("es-MX")} del filtro
           </button>
         )}
+        <span className="bd-divisor" aria-hidden="true" />
+        <div className="bd-masivo-acciones" role="group" aria-label="Qué hacer con la selección">
+          <button
+            type="button"
+            className={`boton-secundario-claro bd-masivo-accion${panel === "etapa" ? " bd-masivo-accion-activa" : ""}`}
+            aria-expanded={panel === "etapa"}
+            onClick={() => setPanel(panel === "etapa" ? null : "etapa")}
+          >
+            <IconoFlecha className="icono-inline" />
+            Cambiar estado del lead
+          </button>
+          <button
+            type="button"
+            className={`boton-secundario-claro bd-masivo-accion${panel === "ejecutivo" ? " bd-masivo-accion-activa" : ""}`}
+            aria-expanded={panel === "ejecutivo"}
+            onClick={() => setPanel(panel === "ejecutivo" ? null : "ejecutivo")}
+          >
+            <IconoUsuarios className="icono-inline" />
+            Reasignar
+          </button>
+          <button
+            type="button"
+            className={`boton-secundario-claro bd-masivo-accion${panel === "tarea" ? " bd-masivo-accion-activa" : ""}`}
+            aria-expanded={panel === "tarea"}
+            onClick={() => setPanel(panel === "tarea" ? null : "tarea")}
+          >
+            <IconoTareas className="icono-inline" />
+            Crear tarea
+          </button>
+        </div>
+        <span className="bd-masivo-espacio" />
         {onEnviarPlantilla && (
-          <button type="button" className="boton-guardar" onClick={onEnviarPlantilla}>
-            Enviar WhatsApp
+          <button type="button" className="boton-guardar bd-masivo-whatsapp" onClick={onEnviarPlantilla}>
+            <IconoMensaje className="icono-inline" />
+            Enviar WhatsApp a {ids.length.toLocaleString("es-MX")}
           </button>
         )}
-        <button type="button" className="boton-secundario-claro" onClick={() => setPanel(panel === "etapa" ? null : "etapa")}>
-          Cambiar estado del lead
-        </button>
-        <button type="button" className="boton-secundario-claro" onClick={() => setPanel(panel === "ejecutivo" ? null : "ejecutivo")}>
-          Reasignar
-        </button>
-        <button type="button" className="boton-secundario-claro" onClick={() => setPanel(panel === "tarea" ? null : "tarea")}>
-          Crear tarea
-        </button>
         <button type="button" className="boton-tenue" onClick={onLimpiar}>
+          <IconoXMarca className="icono-inline" />
           Quitar selección
         </button>
       </div>
 
       {panel === "etapa" && (
-        <div className="masivo-fila">
+        <div className="masivo-fila bd-masivo-panel">
           <select className="auto-input" value={etapa} onChange={(e) => setEtapa(e.target.value)} aria-label="Estado del lead destino">
             {etapas.map((e) => (
               <option key={e.valor} value={e.valor}>
@@ -124,13 +149,13 @@ export default function AccionesMasivas({
             disabled={enviando || !etapa}
             onClick={() => aplicar({ accion: "etapa", etapa, motivo: esPerdida && motivo ? motivo : null }, "Movidas")}
           >
-            Mover {ids.length}
+            Mover {ids.length.toLocaleString("es-MX")}
           </button>
         </div>
       )}
 
       {panel === "ejecutivo" && (
-        <div className="masivo-fila">
+        <div className="masivo-fila bd-masivo-panel">
           <select className="auto-input" value={ejecutivo} onChange={(e) => setEjecutivo(e.target.value)} aria-label="Ejecutivo destino">
             {ejecutivos.map((e) => (
               <option key={e.valor} value={e.valor}>
@@ -139,13 +164,13 @@ export default function AccionesMasivas({
             ))}
           </select>
           <button type="button" className="boton-guardar" disabled={enviando || !ejecutivo} onClick={() => aplicar({ accion: "ejecutivo", ejecutivo }, "Reasignadas")}>
-            Reasignar {ids.length}
+            Reasignar {ids.length.toLocaleString("es-MX")}
           </button>
         </div>
       )}
 
       {panel === "tarea" && (
-        <div className="masivo-fila">
+        <div className="masivo-fila bd-masivo-panel">
           <input type="text" className="auto-input masivo-titulo" placeholder="Título de la tarea" maxLength={160} value={titulo} onChange={(e) => setTitulo(e.target.value)} />
           <input type="number" min={0} className="auto-input masivo-horas" placeholder="Horas" value={horas} onChange={(e) => setHoras(e.target.value)} aria-label="Vence en horas" />
           <button
@@ -154,7 +179,7 @@ export default function AccionesMasivas({
             disabled={enviando || titulo.trim() === ""}
             onClick={() => aplicar({ accion: "tarea", titulo: titulo.trim(), vence_horas: horas === "" ? null : Math.max(0, Math.floor(Number(horas))) }, "Tareas creadas")}
           >
-            Crear {ids.length}
+            Crear {ids.length.toLocaleString("es-MX")}
           </button>
         </div>
       )}

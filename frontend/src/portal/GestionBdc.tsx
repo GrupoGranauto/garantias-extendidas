@@ -358,7 +358,7 @@ export default function GestionBdc({ gestion, enviando, guardar, noContactar, qu
           </div>
           {selectCatalogo("origen_venta", "Origen de la venta", "Origen de la venta guardado.")}
         </div>
-        <p className="ficha-ayuda">Con la fecha de pago capturada la oportunidad cuenta como pagada. El plazo se elige en «Datos para emitir».</p>
+        <p className="ficha-ayuda">Con la fecha de pago capturada la oportunidad cuenta como pagada. El plazo se elige en la pestaña «Venta» («Datos para emitir»).</p>
       </div>
 
       <div className="ficha-grupo">

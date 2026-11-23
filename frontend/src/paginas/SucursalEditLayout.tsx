@@ -3,6 +3,7 @@ import { Link, Outlet, useOutletContext, useParams } from "react-router-dom";
 import PestanasSucursal from "../componentes/PestanasSucursal";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import { IconoExterno } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 
 export type SucursalDetalle = {
@@ -19,6 +20,8 @@ export type SucursalDetalle = {
 };
 
 type Contexto = { sucursal: SucursalDetalle; recargar: () => void };
+
+const DOMINIO = "ge.autoinsights.mx";
 
 /** Cada pestaña (General / WhatsApp / Base de datos) lee la sucursal ya cargada de aquí. */
 export function useSucursal(): Contexto {
@@ -44,17 +47,49 @@ export default function SucursalEditLayout() {
 
   useEffect(cargar, [id]);
 
+  const url = sucursal ? `https://${sucursal.subdominio}.${DOMINIO}` : "";
+
   return (
-    <div className="pagina-formulario">
+    <div className="pagina-formulario suc">
       <nav className="migas" aria-label="Ruta">
         <Link to="/sucursales">Sucursales</Link>
         <span aria-hidden="true">/</span>
-        <span>Editar</span>
+        <span>{sucursal?.nombre ?? "Editar"}</span>
       </nav>
 
-      <header className="pagina-cabecera">
-        <h1>{sucursal ? `Editar ${sucursal.nombre}` : "Editar sucursal"}</h1>
-        <p>Define cómo se identifica y qué ve su personal al entrar al panel.</p>
+      <header className="suc-identidad">
+        {sucursal ? (
+          <>
+            <span className="suc-identidad-logo">
+              {sucursal.logo_url ? (
+                <img src={sucursal.logo_url} alt="" />
+              ) : (
+                <span style={{ background: sucursal.color }} />
+              )}
+            </span>
+            <div className="suc-identidad-datos">
+              <h1>{sucursal.nombre}</h1>
+              <div className="suc-identidad-meta">
+                <span className={`pastilla pastilla-punto ${sucursal.activa ? "pastilla-bien" : "pastilla-neutral"}`}>
+                  {sucursal.activa ? "Activa" : "Inactiva"}
+                </span>
+                <a href={url} target="_blank" rel="noreferrer" className="suc-enlace-portal">
+                  {sucursal.subdominio}.{DOMINIO}
+                  <IconoExterno />
+                </a>
+                <span>{sucursal.login_google ? "Acceso con correo y Google" : "Acceso solo con correo"}</span>
+              </div>
+            </div>
+            <div className="pagina-acciones">
+              <a href={url} target="_blank" rel="noreferrer" className="boton-secundario-claro">
+                Abrir portal
+                <IconoExterno />
+              </a>
+            </div>
+          </>
+        ) : (
+          <h1 className="suc-identidad-cargando">{error ? "Editar sucursal" : "Cargando sucursal…"}</h1>
+        )}
       </header>
 
       {id && <PestanasSucursal id={id} />}

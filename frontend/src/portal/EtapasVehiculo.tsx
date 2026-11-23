@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
-import { IconoXMarca } from "../componentes/Iconos";
+import EstadoGuardado from "../componentes/EstadoGuardado";
+import { IconoChevron, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { usePortal } from "./PortalProvider";
 
@@ -137,20 +138,27 @@ export default function EtapasVehiculo() {
 
   return (
     <>
-      <p className="pestana-descripcion">
-        Define en qué etapa está cada vehículo vendido. El kilometraje es el primer parámetro: si se conoce (de la base de clientes o capturado por el
-        ejecutivo), la etapa es la que lo cubre, o el vehículo queda excluido si excede la última. Sin kilometraje, la etapa sale de los meses
-        transcurridos desde la fecha. La fecha siempre limita: pasado el último mes, el vehículo queda excluido aunque tenga pocos km.
-      </p>
+      <header className="pt-auto-cab">
+        <h2>Etapas del vehículo</h2>
+        <p>En qué punto de su vida está cada vehículo vendido, según su kilometraje y los meses desde una fecha.</p>
+        <details className="pt-auto-ayuda">
+          <summary>
+            <IconoChevron className="icono-inline pt-auto-ayuda-flecha" />
+            Cómo funciona
+          </summary>
+          <div className="pt-auto-ayuda-cuerpo">
+            <p>
+              Define en qué etapa está cada vehículo vendido. El kilometraje es el primer parámetro: si se conoce (de la base de clientes o capturado por el
+              ejecutivo), la etapa es la que lo cubre, o el vehículo queda excluido si excede la última. Sin kilometraje, la etapa sale de los meses
+              transcurridos desde la fecha. La fecha siempre limita: pasado el último mes, el vehículo queda excluido aunque tenga pocos km.
+            </p>
+          </div>
+        </details>
+      </header>
       {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
 
       <section className="rep-tarjeta">
-        <div className="inicio-cab">
-          <h3>Cómo se calcula</h3>
-          <button type="button" className="boton-guardar" disabled={!sucio || guardando || filas.length === 0} onClick={guardar}>
-            {guardando ? "Guardando…" : "Guardar y recalcular"}
-          </button>
-        </div>
+        <h3>Cómo se calcula</h3>
 
         <label className="auto-campo ciclo-columna">
           <span>Fecha que se usa para contar los meses</span>
@@ -229,6 +237,12 @@ export default function EtapasVehiculo() {
           Los meses van seguidos: cada etapa empieza un mes después de que termina la anterior. El kilometraje es el máximo permitido de cada etapa
           (inclusive) y debe crecer de una etapa a la siguiente. Pasado el último mes de la última etapa, el vehículo queda excluido.
         </p>
+        <div className="pt-auto-pie-tarjeta">
+          <EstadoGuardado pendiente={sucio} reposo="Al guardar se recalcula la etapa de todos los vehículos." />
+          <button type="button" className="boton-guardar" disabled={!sucio || guardando || filas.length === 0} onClick={guardar}>
+            {guardando ? "Guardando…" : "Guardar y recalcular"}
+          </button>
+        </div>
       </section>
 
       <section className="rep-tarjeta">

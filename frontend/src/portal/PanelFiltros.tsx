@@ -1,11 +1,14 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Flotante from "../componentes/Flotante";
-import { IconoBuscar, IconoCalendario, IconoChevron } from "../componentes/Iconos";
+import { IconoBuscar, IconoCalendario, IconoCheck, IconoChevron, IconoFiltro, IconoXMarca } from "../componentes/Iconos";
 import { COLOR_KPI_POR_DEFECTO, esCampoFecha, type CampoPanel, type ItemPanel } from "../lib/panel";
 import type { EstadoPanel } from "./estadoPanel";
 
 export type ValorKpi = { valor: number | null; error?: string };
 export type Visibilidad = { filtros: boolean; insights: boolean; rapidos: boolean };
+
+/** Columnas que ocupa un filtro en la rejilla de 4. */
+const anchoDe = (item: ItemPanel) => Math.min(Math.max(item.ancho, 1), 4);
 
 /** Los booleanos llegan como 'true'/'false' desde la base. */
 function textoValor(valor: string, campo: CampoPanel | undefined): string {
@@ -232,6 +235,10 @@ export default function PanelFiltros({
   onLimpiarFecha,
   onBoton,
   cargarValores,
+  conteo,
+  acciones,
+  puedeLimpiar = false,
+  onLimpiar,
 }: {
   items: ItemPanel[];
   campos: CampoPanel[];
@@ -246,52 +253,227 @@ export default function PanelFiltros({
   onLimpiarFecha: (id: string) => void;
   onBoton: (id: string) => void;
   cargarValores: (item: ItemPanel) => Promise<string[]>;
+  /** Barra del portal: lo que se ve junto al buscador (conteo) y a la derecha (acciones). */
+  conteo?: ReactNode;
+  acciones?: ReactNode;
+  puedeLimpiar?: boolean;
+  onLimpiar?: () => void;
 }) {
   const filtros = items.filter((i) => i.tipo === "busqueda" || i.tipo === "desplegable");
   const indicadores = items.filter((i) => i.tipo === "kpi");
   const botones = items.filter((i) => i.tipo === "boton");
-  const span = (n: number): CSSProperties => ({ gridColumn: `span ${Math.min(Math.max(n, 1), 4)}` });
+  const span = (item: ItemPanel): CSSProperties => ({ gridColumn: `span ${anchoDe(item)}` });
+
+  // Barra tipo lista de CRM: la primera búsqueda vive en la barra; el resto de filtros y los
+  // filtros rápidos se abren en un panel debajo, y lo que está activo se ve como chips.
+  const busquedaPrincipal = filtros.find((i) => i.tipo === "busqueda");
+  const enPanel = filtros.filter((i) => i !== busquedaPrincipal);
+  const enUso = (item: ItemPanel) =>
+    item.tipo === "busqueda"
+      ? (escritos[item.id] ?? estado.busquedas[item.id] ?? "").trim() !== ""
+      : (estado.seleccion[item.id]?.length ?? 0) > 0 || Boolean(estado.fechas[item.id]);
+  const activosEnPanel = enPanel.filter(enUso).length + botones.filter((b) => estado.botones.includes(b.id)).length;
+
+  const barraRef = useRef<HTMLDivElement>(null);
+  const [panelAbierto, setPanelAbierto] = useState(false);
+  useEffect(() => {
+    if (!panelAbierto) return;
+    // Los desplegables del panel se pintan en el <body> (.flotante): un clic ahí no cierra el panel.
+    const alPulsar = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (barraRef.current?.contains(t) || t.closest?.(".flotante")) return;
+      setPanelAbierto(false);
+    };
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector(".flotante")) setPanelAbierto(false);
+    };
+    document.addEventListener("mousedown", alPulsar);
+    document.addEventListener("keydown", alTeclear);
+    return () => {
+      document.removeEventListener("mousedown", alPulsar);
+      document.removeEventListener("keydown", alTeclear);
+    };
+  }, [panelAbierto]);
+
+  /** Chips de lo que está filtrando ahora mismo; la X quita solo ese filtro. */
+  function chips() {
+    const lista: { id: string; texto: ReactNode; quitar: () => void }[] = [];
+    for (const b of botones) {
+      if (estado.botones.includes(b.id)) lista.push({ id: b.id, texto: b.etiqueta, quitar: () => onBoton(b.id) });
+    }
+    for (const item of enPanel) {
+      const campo = campos.find((c) => c.nombre_tecnico === item.columna);
+      if (item.tipo === "busqueda") {
+        const t = (escritos[item.id] ?? "").trim();
+        if (t) lista.push({ id: item.id, texto: <><span>{item.etiqueta}:</span> {t}</>, quitar: () => onEscribir(item.id, "") });
+        continue;
+      }
+      const rango = estado.fechas[item.id];
+      if (rango) {
+        lista.push({
+          id: item.id,
+          texto: (
+            <>
+              <span>{item.etiqueta}:</span> {fechaTexto(rango.desde)}
+              {rango.hasta ? ` – ${fechaTexto(rango.hasta)}` : ""}
+            </>
+          ),
+          quitar: () => onLimpiarFecha(item.id),
+        });
+        continue;
+      }
+      const sel = estado.seleccion[item.id] ?? [];
+      if (sel.length > 0) {
+        lista.push({
+          id: item.id,
+          texto: <><span>{item.etiqueta}:</span> {resumenSeleccion(sel, campo)}</>,
+          quitar: () => onSeleccion(item.id, []),
+        });
+      }
+    }
+    return lista.map((c) => (
+      <span key={c.id} className="kb-chip">
+        <span className="kb-chip-texto">{c.texto}</span>
+        <button type="button" className="kb-chip-quitar" aria-label="Quitar este filtro" onClick={c.quitar}>
+          <IconoXMarca />
+        </button>
+      </span>
+    ));
+  }
+
+  function celda(item: ItemPanel) {
+    const campo = campos.find((c) => c.nombre_tecnico === item.columna);
+    return (
+      <div key={item.id} className={`pf-item${item.tipo === "busqueda" ? " pf-item-busqueda" : ""}`} style={span(item)}>
+        <span className="pf-etiqueta">{item.etiqueta}</span>
+        {item.tipo === "busqueda" ? (
+          <label className="pf-caja pf-busqueda">
+            <IconoBuscar className="pf-icono-busqueda" />
+            <input
+              type="text"
+              value={escritos[item.id] ?? ""}
+              disabled={soloVista}
+              onChange={(e) => onEscribir(item.id, e.target.value)}
+              placeholder="Buscar en la tabla"
+              aria-label={item.etiqueta}
+            />
+          </label>
+        ) : esCampoFecha(campo) ? (
+          <CampoFecha
+            rango={estado.fechas[item.id]}
+            soloVista={soloVista}
+            onAplicar={(d, h) => onAplicarFecha(item.id, d, h)}
+            onLimpiar={() => onLimpiarFecha(item.id)}
+          />
+        ) : (
+          <CampoDesplegable
+            item={item}
+            campo={campo}
+            seleccion={estado.seleccion[item.id] ?? []}
+            soloVista={soloVista}
+            cargarValores={cargarValores}
+            onSeleccion={(v) => onSeleccion(item.id, v)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const verFiltros = visibilidad.filtros && filtros.length > 0;
+  const verRapidos = visibilidad.rapidos && botones.length > 0;
+  const hayPanel = (visibilidad.filtros && enPanel.length > 0) || verRapidos;
 
   return (
-    <div className="panel-filtros">
-      {visibilidad.filtros && filtros.length > 0 && (
-        <div className="pf-filtros">
-          {filtros.map((item) => {
-            const campo = campos.find((c) => c.nombre_tecnico === item.columna);
-            return (
-              <div key={item.id} className={`pf-item${item.tipo === "busqueda" ? " pf-item-busqueda" : ""}`} style={span(item.ancho)}>
-                <span className="pf-etiqueta">{item.etiqueta}</span>
-                {item.tipo === "busqueda" ? (
-                  <label className="pf-caja pf-busqueda">
-                    <IconoBuscar className="pf-icono-busqueda" />
-                    <input
-                      type="text"
-                      value={escritos[item.id] ?? ""}
-                      disabled={soloVista}
-                      onChange={(e) => onEscribir(item.id, e.target.value)}
-                      placeholder="Buscar en la tabla"
-                    />
-                  </label>
-                ) : esCampoFecha(campo) ? (
-                  <CampoFecha
-                    rango={estado.fechas[item.id]}
-                    soloVista={soloVista}
-                    onAplicar={(d, h) => onAplicarFecha(item.id, d, h)}
-                    onLimpiar={() => onLimpiarFecha(item.id)}
+    <div className={`panel-filtros${soloVista ? "" : " panel-filtros-barra"}`}>
+      {/* La vista previa de la plataforma (soloVista) enseña los bloques tal cual, sin la barra del portal. */}
+      {soloVista && verFiltros && <div className="pf-filtros">{filtros.map(celda)}</div>}
+
+      {!soloVista && (
+        <div className="kb-barra" ref={barraRef}>
+          {(verFiltros || verRapidos) && (
+            <div className={`kb-buscador${panelAbierto ? " kb-buscador-abierto" : ""}`}>
+              <IconoBuscar className="kb-icono-buscar" />
+              <div className="kb-chips">
+                {chips()}
+                {visibilidad.filtros && busquedaPrincipal ? (
+                  <input
+                    type="text"
+                    className="kb-input"
+                    value={escritos[busquedaPrincipal.id] ?? ""}
+                    onChange={(e) => onEscribir(busquedaPrincipal.id, e.target.value)}
+                    onFocus={() => setPanelAbierto(false)}
+                    placeholder="Buscar por nombre, teléfono o VIN…"
+                    aria-label={busquedaPrincipal.etiqueta || "Buscar"}
                   />
                 ) : (
-                  <CampoDesplegable
-                    item={item}
-                    campo={campo}
-                    seleccion={estado.seleccion[item.id] ?? []}
-                    soloVista={soloVista}
-                    cargarValores={cargarValores}
-                    onSeleccion={(v) => onSeleccion(item.id, v)}
-                  />
+                  <button type="button" className="kb-input kb-input-boton" onClick={() => setPanelAbierto((v) => !v)}>
+                    Filtrar…
+                  </button>
                 )}
               </div>
-            );
-          })}
+              {puedeLimpiar && onLimpiar && (
+                <button type="button" className="kb-limpiar" onClick={onLimpiar} title="Quitar todos los filtros">
+                  Limpiar
+                </button>
+              )}
+              {hayPanel && (
+                <button
+                  type="button"
+                  className={`kb-filtrar${activosEnPanel > 0 ? " kb-filtrar-activo" : ""}`}
+                  aria-expanded={panelAbierto}
+                  onClick={() => setPanelAbierto((v) => !v)}
+                >
+                  <IconoFiltro className="icono-inline" />
+                  Filtros
+                  {activosEnPanel > 0 && <span className="kb-filtrar-n">{activosEnPanel}</span>}
+                </button>
+              )}
+            </div>
+          )}
+
+          {conteo && <div className="kb-conteo">{conteo}</div>}
+          {acciones && <div className="kb-acciones">{acciones}</div>}
+
+          {panelAbierto && hayPanel && (
+            <div className="kb-panel" role="dialog" aria-label="Filtros">
+              {verRapidos && (
+                <div className="kb-panel-rapidos" role="group" aria-label="Filtros rápidos">
+                  <p className="kb-panel-titulo">Filtros rápidos</p>
+                  {botones.map((item) => {
+                    const activo = estado.botones.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`kb-rapido${activo ? " kb-rapido-activo" : ""}`}
+                        aria-pressed={activo}
+                        onClick={() => onBoton(item.id)}
+                      >
+                        <span className="kb-rapido-check">{activo && <IconoCheck />}</span>
+                        {item.etiqueta}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {visibilidad.filtros && enPanel.length > 0 && (
+                <div className="kb-panel-campos">
+                  <p className="kb-panel-titulo">Filtrar por</p>
+                  <div className="kb-panel-rejilla">{enPanel.map(celda)}</div>
+                </div>
+              )}
+              <div className="kb-panel-pie">
+                {puedeLimpiar && onLimpiar && (
+                  <button type="button" className="boton-tenue" onClick={onLimpiar}>
+                    Limpiar filtros
+                  </button>
+                )}
+                <button type="button" className="boton-secundario-claro" onClick={() => setPanelAbierto(false)}>
+                  Listo
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -317,8 +499,14 @@ export default function PanelFiltros({
         </div>
       )}
 
-      {visibilidad.rapidos && botones.length > 0 && (
+      {soloVista && verRapidos && (
         <div className="pf-botones" role="group" aria-label="Filtros rápidos">
+          {/* Son filtros que se combinan (no pestañas): en el portal se pintan como chips con su palomita. */}
+          {!soloVista && (
+            <span className="pf-botones-titulo" aria-hidden="true">
+              Filtros rápidos
+            </span>
+          )}
           {botones.map((item) => {
             const activo = estado.botones.includes(item.id);
             return (
@@ -330,6 +518,7 @@ export default function PanelFiltros({
                 disabled={soloVista}
                 onClick={() => onBoton(item.id)}
               >
+                {activo && !soloVista && <IconoCheck className="icono-inline pf-boton-check" />}
                 {item.etiqueta}
               </button>
             );

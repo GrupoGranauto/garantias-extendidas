@@ -1,8 +1,19 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
 import Flotante from "../componentes/Flotante";
-import { IconoBuscar, IconoChevron, IconoFiltro, IconoMensaje, IconoVistaEmbudo, IconoVistaTabla, IconoXMarca } from "../componentes/Iconos";
+import {
+  IconoAlerta,
+  IconoBuscar,
+  IconoCheck,
+  IconoChevron,
+  IconoFiltro,
+  IconoMensaje,
+  IconoPaneles,
+  IconoVistaEmbudo,
+  IconoVistaTabla,
+  IconoXMarca,
+} from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { SECCIONES, type CampoPanel, type ItemPanel } from "../lib/panel";
 import { supabase } from "../lib/supabase";
@@ -71,6 +82,13 @@ type Respuesta =
     };
 
 const VISIBILIDAD_INICIAL: Visibilidad = { filtros: true, insights: true, rapidos: true };
+
+/** Cómo se llama cada bloque del panel para el personal (en la plataforma tienen nombres de configuración). */
+const TEXTO_BLOQUE: Record<keyof Visibilidad, { titulo: string; descripcion: string }> = {
+  filtros: { titulo: "Filtros", descripcion: "Búsqueda y listas para filtrar" },
+  insights: { titulo: "Indicadores", descripcion: "Conteos de arriba (pendientes, contactados…)" },
+  rapidos: { titulo: "Filtros rápidos", descripcion: "Botones para filtrar en un clic" },
+};
 
 function leerVisibilidad(sucursalId: string): Visibilidad {
   try {
@@ -910,6 +928,30 @@ export default function BaseDatos() {
     <MenuVistas sucursalId={sucursalId} capturar={capturarVista} aplicar={aplicarVista} onError={(m) => mostrarAviso("error", m)} />
   ) : null;
 
+  // Con filas elegidas en la tabla, el masivo ya está en la barra de la selección: no se repite arriba.
+  const masivoEnSeleccion = enTabla && seleccion.length > 0;
+  const campoOrden = orden && datos?.configurado ? datos.campos.find((c) => c.nombre_tecnico === orden.columna) : undefined;
+
+  // El embudo ocupa lo que queda de pantalla debajo de la cabecera: así solo se desplazan sus columnas.
+  const mostrarEmbudo = Boolean(datos?.configurado && !enTabla);
+  const raizRef = useRef<HTMLDivElement>(null);
+  const embudoRef = useRef<HTMLDivElement>(null);
+  const [inicioEmbudo, setInicioEmbudo] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const raiz = raizRef.current;
+    const el = embudoRef.current;
+    if (!mostrarEmbudo || !raiz || !el) return;
+    const medir = () => setInicioEmbudo(Math.round(el.getBoundingClientRect().top + window.scrollY));
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(raiz);
+    window.addEventListener("resize", medir);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener("resize", medir);
+    };
+  }, [mostrarEmbudo]);
+
   const campoOpciones = (nombre: string): Opcion[] =>
     (datos?.configurado ? datos.campos.find((c) => c.nombre_tecnico === nombre)?.opciones : null) ?? [];
   const idsFilas = datos?.configurado ? datos.filas.map((f) => String(f.id)) : [];
@@ -917,7 +959,7 @@ export default function BaseDatos() {
   const alternarFila = (id: string) => setSeleccion((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   return (
-    <div className="pagina-formulario">
+    <div ref={raizRef} className="pagina-formulario pt-base-datos">
       {error && (
         <div className="aviso-formulario">
           <Alerta tipo="error">{error}</Alerta>
@@ -928,8 +970,8 @@ export default function BaseDatos() {
 
       {datos && !datos.configurado && (
         <div className="marcador">
-          <strong>Todavía no hay una base de datos para tu sucursal</strong>
-          <span>Cuando el administrador de la plataforma la dé de alta, aparecerá aquí.</span>
+          <strong>Todavía no hay leads para tu sucursal</strong>
+          <span>Cuando el administrador de la plataforma dé de alta tu base, aparecerán aquí.</span>
         </div>
       )}
 
@@ -949,48 +991,72 @@ export default function BaseDatos() {
             onLimpiarFecha={alLimpiarFecha}
             onBoton={alPulsarBoton}
             cargarValores={cargarValores}
-          />
-
-          <div className="pf-barra">
-            <span className="pf-conteo">
-              <strong>{datos.total.toLocaleString("es-MX")}</strong> {datos.total === 1 ? "registro" : "registros"}
-              {puedeLimpiar && <span className="pf-conteo-filtrado">con filtros</span>}
-            </span>
-            <div className="pf-acciones">
-              {botonMasivo}
-              {selectorVista}
-              {botonTarjeta}
-              {menuVistas}
+            puedeLimpiar={puedeLimpiar}
+            onLimpiar={limpiarTodo}
+            conteo={
+              <>
+              <span className="pf-conteo">
+                <strong>{datos.total.toLocaleString("es-MX")}</strong>{" "}
+                {datos.embudo ? (datos.total === 1 ? "lead" : "leads") : datos.total === 1 ? "registro" : "registros"}
+              </span>
               {enTabla && orden && (
-                <button type="button" className="boton-secundario-claro pf-accion" onClick={() => setOrden(null)}>
+                <button
+                  type="button"
+                  className="bd-chip-orden"
+                  aria-label={`Quitar orden${campoOrden ? ` por ${campoOrden.nombre_visible}` : ""}`}
+                  onClick={() => setOrden(null)}
+                >
+                  Orden: {campoOrden?.nombre_visible ?? orden.columna} ({orden.dir === "asc" ? "ascendente" : "descendente"})
                   <IconoXMarca className="icono-inline" />
-                  Quitar orden
                 </button>
               )}
-              {puedeLimpiar && (
-                <button type="button" className="boton-secundario-claro pf-accion" onClick={limpiarTodo}>
-                  <IconoXMarca className="icono-inline" />
-                  Limpiar filtros
-                </button>
-              )}
+              </>
+            }
+            acciones={
+              <>
+              {menuVistas}
+              {selectorVista}
               <button
                 ref={visibilidadRef}
                 type="button"
                 className="boton-secundario-claro pf-accion"
+                aria-expanded={menuVisibilidad}
                 onClick={() => setMenuVisibilidad((v) => !v)}
               >
-                Visibilidad
+                <IconoPaneles className="icono-inline" />
+                Personalizar
                 <IconoChevron className="icono-inline" />
               </button>
               {menuVisibilidad && (
-                <Flotante ancla={visibilidadRef} onCerrar={() => setMenuVisibilidad(false)} anchoMinimo={300} className="pf-visibilidad">
-                  <div className="pf-visibilidad-titulo">Visibilidad</div>
-                  <div className="pf-visibilidad-ayuda">Muestra u oculta bloques del panel.</div>
+                <Flotante
+                  ancla={visibilidadRef}
+                  onCerrar={() => setMenuVisibilidad(false)}
+                  anchoMinimo={300}
+                  className="pf-visibilidad pt-base-datos bd-personalizar"
+                >
+                  {!enTabla && esAdmin && (
+                    <div className="bd-personalizar-grupo">
+                      <div className="pf-visibilidad-titulo">Tarjeta del embudo</div>
+                      <button
+                        type="button"
+                        className="bd-personalizar-opcion"
+                        onClick={() => {
+                          setMenuVisibilidad(false);
+                          setEditorTarjeta(true);
+                        }}
+                      >
+                        <strong>Diseño de la tarjeta</strong>
+                        <small>Elige qué datos se ven en cada tarjeta. Lo ve toda la sucursal.</small>
+                      </button>
+                    </div>
+                  )}
+                  <div className="pf-visibilidad-titulo">Mostrar u ocultar bloques</div>
+                  <div className="pf-visibilidad-ayuda">Solo cambia lo que ves tú en este navegador.</div>
                   {SECCIONES.map((s) => (
                     <label key={s.clave} className="pf-visibilidad-fila">
                       <span>
-                        <strong>{s.titulo}</strong>
-                        <small>{s.descripcion}</small>
+                        <strong>{TEXTO_BLOQUE[s.clave]?.titulo ?? s.titulo}</strong>
+                        <small>{TEXTO_BLOQUE[s.clave]?.descripcion ?? s.descripcion}</small>
                       </span>
                       <span className="pf-interruptor">
                         <input
@@ -1004,8 +1070,15 @@ export default function BaseDatos() {
                   ))}
                 </Flotante>
               )}
-            </div>
-          </div>
+              {botonMasivo && !masivoEnSeleccion && (
+                <>
+                  <span className="bd-divisor" aria-hidden="true" />
+                  {botonMasivo}
+                </>
+              )}
+              </>
+            }
+          />
         </>
       )}
 
@@ -1079,6 +1152,9 @@ export default function BaseDatos() {
         </div>
       )}
 
+      {/* Cómo van los masivos: arriba de los datos, para que se vea también con el embudo. */}
+      {esAdmin && datos?.configurado && datos.embudo && <MasivosEnCurso sucursalId={sucursalId} refresco={refrescoMasivos} />}
+
       {datos?.configurado && enTabla && datos.filas.length === 0 && (
         <div className="marcador">
           {hayCriterios ? (
@@ -1099,16 +1175,20 @@ export default function BaseDatos() {
       )}
 
       {datos?.configurado && !enTabla && (
-        <Embudo
-          sucursalId={sucursalId}
-          parametros={parametrosFiltro}
-          version={`${parametrosFiltro().toString()}|${refrescos}`}
-          onAviso={mostrarAviso}
-          onAbrir={setFichaId}
-        />
+        <div
+          ref={embudoRef}
+          className="bd-embudo"
+          style={inicioEmbudo !== null ? ({ "--alto-cabecera-bd": `${inicioEmbudo}px` } as CSSProperties) : undefined}
+        >
+          <Embudo
+            sucursalId={sucursalId}
+            parametros={parametrosFiltro}
+            version={`${parametrosFiltro().toString()}|${refrescos}`}
+            onAviso={mostrarAviso}
+            onAbrir={setFichaId}
+          />
+        </div>
       )}
-
-      {esAdmin && datos?.configurado && datos.embudo && <MasivosEnCurso sucursalId={sucursalId} refresco={refrescoMasivos} />}
 
       {datos?.configurado && enTabla && datos.embudo && seleccion.length > 0 && (
         <AccionesMasivas
@@ -1179,7 +1259,9 @@ export default function BaseDatos() {
                           {c.nombre_tecnico === "cliente" && datos.embudo ? (
                             <button type="button" className="celda-enlace celda-cliente" onClick={() => setFichaId(id)}>
                               <span className="celda-avatar">{iniciales(fila.cliente)}</span>
-                              {formatearValor(fila.cliente, "texto")}
+                              <span className="celda-cliente-nombre" title={formatearValor(fila.cliente, "texto")}>
+                                {formatearValor(fila.cliente, "texto")}
+                              </span>
                             </button>
                           ) : c.origen === "back"
                             ? celdaEditable(fila, c)
@@ -1259,13 +1341,14 @@ export default function BaseDatos() {
           onGuardado={() => {
             setEditorTarjeta(false);
             setRefrescos((n) => n + 1);
-            mostrarAviso("ok", "Vista de la tarjeta guardada");
+            mostrarAviso("ok", "Diseño de la tarjeta guardado");
           }}
         />
       )}
 
       {aviso && (
         <div className={`aviso-flotante aviso-flotante-${aviso.tipo}`} role="status">
+          {aviso.tipo === "ok" ? <IconoCheck className="icono-inline" /> : <IconoAlerta className="icono-inline" />}
           {aviso.texto}
         </div>
       )}

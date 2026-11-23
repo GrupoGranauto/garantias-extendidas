@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import EstadoGuardado from "../componentes/EstadoGuardado";
+import Interruptor from "../componentes/Interruptor";
 import { IconoChevron, IconoXMarca } from "../componentes/Iconos";
 import { apiFetch } from "../lib/api";
 import { usePortal } from "./PortalProvider";
@@ -211,114 +213,148 @@ export default function ReglasContrato() {
 
   return (
     <>
-      <p className="pestana-descripcion">
-        Para que el pago y el cierre no se queden a medias: cuando un contrato lleva cierto tiempo en un estado, se crea sola una tarea para el ejecutivo o se le manda al
-        cliente una plantilla de WhatsApp. Por ejemplo, la liga de pago que llega por correo dura 24 horas: se le avisa al generarla, se le recuerda antes de que venza y se
-        le dice si venció.
-      </p>
-      <Alerta tipo="info">
-        Los mensajes son de servicio: pasan por el freno de siempre (baja, supresiones, contrato cancelado; los de cobro nunca a quien ya pagó), pero no esperan por el límite
-        de un mensaje al día. Salen de {"08:00"} a {"20:00"}; lo que toque de noche sale a la apertura solo si sigue vigente. Si el contrato cambia de estado antes, no salen.
-      </Alerta>
-      {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
+      <header className="pt-auto-cab">
+        <h2>Contrato: pago y póliza</h2>
+        <p>Una tarea o un WhatsApp de servicio cuando un contrato lleva tiempo en un estado, para que el pago y el cierre no se queden a medias.</p>
+        <details className="pt-auto-ayuda">
+          <summary>
+            <IconoChevron className="icono-inline pt-auto-ayuda-flecha" />
+            Cómo funciona
+          </summary>
+          <div className="pt-auto-ayuda-cuerpo">
+            <p>
+              Para que el pago y el cierre no se queden a medias: cuando un contrato lleva cierto tiempo en un estado, se crea sola una tarea para el ejecutivo o se le manda al
+              cliente una plantilla de WhatsApp. Por ejemplo, la liga de pago que llega por correo dura 24 horas: se le avisa al generarla, se le recuerda antes de que venza y se
+              le dice si venció.
+            </p>
+            <p>
+              Los mensajes son de servicio: pasan por el freno de siempre (baja, supresiones, contrato cancelado; los de cobro nunca a quien ya pagó), pero no esperan por el límite
+              de un mensaje al día. Salen de {"08:00"} a {"20:00"}; lo que toque de noche sale a la apertura solo si sigue vigente. Si el contrato cambia de estado antes, no salen.
+            </p>
+          </div>
+        </details>
+      </header>
 
-      <section className="rep-tarjeta">
-        <div className="inicio-cab">
+      {/* Todo lo editable se guarda junto con la barra del pie. */}
+      <div className="pt-auto-editable">
+        <section className="rep-tarjeta">
           <h3>Cobertura automática</h3>
-          <button type="button" className="boton-guardar" disabled={!sucio || guardando} onClick={guardar}>
-            {guardando ? "Guardando…" : "Guardar"}
-          </button>
-        </div>
-        <label className="camp-def-activa">
-          <input type="checkbox" checked={cobertura} onChange={(e) => { setCobertura(e.target.checked); setSucio(true); setAviso(null); }} /> Pasar solos a «Cobertura iniciada» cuando termina la garantía original
-        </label>
-        <p className="rep-ayuda">
-          La garantía original dura 36 meses desde la factura, y la extendida empieza al terminar. Con esto encendido, los contratos en «Certificado entregado» pasan solos a «Cobertura
-          iniciada» ese día, y el cambio queda en el historial como automático. Hoy hay {datos.contratos_en_certificado.toLocaleString("es-MX")} contratos en «Certificado entregado».
-        </p>
-      </section>
+          <Interruptor
+            etiqueta="Pasar solos a «Cobertura iniciada» cuando termina la garantía original"
+            activo={cobertura}
+            onChange={(v) => { setCobertura(v); setSucio(true); setAviso(null); }}
+          />
+          <p className="rep-ayuda">
+            La garantía original dura 36 meses desde la factura, y la extendida empieza al terminar. Con esto encendido, los contratos en «Certificado entregado» pasan solos a «Cobertura
+            iniciada» ese día, y el cambio queda en el historial como automático. Hoy hay {datos.contratos_en_certificado.toLocaleString("es-MX")} contratos en «Certificado entregado».
+          </p>
+        </section>
 
-      <section className="rep-tarjeta">
-        <h3>Reglas por tiempo en un estado</h3>
+        <section className="rep-tarjeta">
+          <h3>Reglas por tiempo en un estado</h3>
 
-        {filas.map((f, idx) => (
-          <div key={f.clave} className={`camp-def seg${f.activa ? "" : " camp-def-apagada"}`}>
-            <div className="camp-def-cab">
-              <span className="camp-def-orden">{idx + 1}</span>
-              <input type="text" className="auto-input" maxLength={80} placeholder="Nombre de la regla" value={f.nombre} onChange={(e) => editar(f.clave, { nombre: e.target.value })} aria-label="Nombre de la regla" />
-              <label className="camp-def-activa">
-                <input type="checkbox" checked={f.activa} onChange={(e) => editar(f.clave, { activa: e.target.checked })} /> Activa
-              </label>
-              <button type="button" className="auto-quitar" aria-label="Subir" disabled={idx === 0} onClick={() => mover(idx, -1)}>
-                <IconoChevron className="icono-inline icono-arriba" />
-              </button>
-              <button type="button" className="auto-quitar" aria-label="Bajar" disabled={idx === filas.length - 1} onClick={() => mover(idx, 1)}>
-                <IconoChevron className="icono-inline" />
-              </button>
-              <button type="button" className="auto-quitar" aria-label={`Quitar ${f.nombre || "regla"}`} onClick={() => cambiar((x) => x.filter((y) => y.clave !== f.clave))}>
-                <IconoXMarca className="icono-inline" />
-              </button>
-            </div>
-
-            <div className="seg-bloque">
-              <h4>Cuándo</h4>
-              <div className="camp-def-campos">
-                <label className="auto-campo">
-                  <span>El contrato lleva</span>
-                  <input type="number" min={0} className="auto-input" value={f.esperaValor} onChange={(e) => editar(f.clave, { esperaValor: entero(e.target.value, 0, 8760) })} />
-                </label>
-                <label className="auto-campo">
-                  <span>Unidad</span>
-                  <select className="auto-input" value={f.esperaUnidad} onChange={(e) => editar(f.clave, { esperaUnidad: e.target.value as Unidad })}>
-                    <option value="horas">Horas</option>
-                    <option value="dias">Días</option>
-                  </select>
-                </label>
-                <label className="auto-campo">
-                  <span>En el estado</span>
-                  <select className="auto-input" value={f.estado} onChange={(e) => editar(f.clave, { estado: e.target.value })}>
-                    {datos.estados.map((e) => (
-                      <option key={e.valor} value={e.valor}>
-                        {e.etiqueta}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+          {filas.map((f, idx) => (
+            <div key={f.clave} className={`camp-def seg${f.activa ? "" : " camp-def-apagada"}`}>
+              <div className="camp-def-cab">
+                <span className="camp-def-orden">{idx + 1}</span>
+                <input type="text" className="auto-input" maxLength={80} placeholder="Nombre de la regla" value={f.nombre} onChange={(e) => editar(f.clave, { nombre: e.target.value })} aria-label="Nombre de la regla" />
+                <Interruptor etiqueta={f.activa ? "Encendida" : "Apagada"} activo={f.activa} onChange={(v) => editar(f.clave, { activa: v })} />
+                <button type="button" className="auto-quitar" aria-label="Subir" disabled={idx === 0} onClick={() => mover(idx, -1)}>
+                  <IconoChevron className="icono-inline icono-arriba" />
+                </button>
+                <button type="button" className="auto-quitar" aria-label="Bajar" disabled={idx === filas.length - 1} onClick={() => mover(idx, 1)}>
+                  <IconoChevron className="icono-inline" />
+                </button>
+                <button type="button" className="auto-quitar" aria-label={`Quitar ${f.nombre || "regla"}`} onClick={() => cambiar((x) => x.filter((y) => y.clave !== f.clave))}>
+                  <IconoXMarca className="icono-inline" />
+                </button>
               </div>
-            </div>
 
-            <div className="seg-bloque">
-              <h4>Qué hace</h4>
-              <div className="camp-def-campos">
-                <label className="auto-campo">
-                  <span>Acción</span>
-                  <select className="auto-input" value={f.accion} onChange={(e) => editar(f.clave, { accion: e.target.value as Accion })}>
-                    <option value="tarea">Crear una tarea para el ejecutivo</option>
-                    <option value="whatsapp">Mandar WhatsApp al cliente</option>
-                  </select>
-                </label>
-              </div>
-              {f.accion === "whatsapp" ? (
+              <div className="seg-bloque">
+                <h4>Cuándo</h4>
                 <div className="camp-def-campos">
-                  <label className="auto-campo seg-ancho">
-                    <span>Plantilla</span>
-                    <select className="auto-input" value={f.plantillaId ?? ""} onChange={(e) => editar(f.clave, { plantillaId: e.target.value || null })}>
-                      <option value="">Elige una plantilla de servicio</option>
-                      {f.plantillaId && !datos.plantillas.some((p) => p.id === f.plantillaId) && (
-                        <option value={f.plantillaId} disabled>
-                          La plantilla guardada ya no se puede usar
-                        </option>
-                      )}
-                      {datos.plantillas.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.nombre}
+                  <label className="auto-campo">
+                    <span>El contrato lleva</span>
+                    <input type="number" min={0} className="auto-input" value={f.esperaValor} onChange={(e) => editar(f.clave, { esperaValor: entero(e.target.value, 0, 8760) })} />
+                  </label>
+                  <label className="auto-campo">
+                    <span>Unidad</span>
+                    <select className="auto-input" value={f.esperaUnidad} onChange={(e) => editar(f.clave, { esperaUnidad: e.target.value as Unidad })}>
+                      <option value="horas">Horas</option>
+                      <option value="dias">Días</option>
+                    </select>
+                  </label>
+                  <label className="auto-campo">
+                    <span>En el estado</span>
+                    <select className="auto-input" value={f.estado} onChange={(e) => editar(f.clave, { estado: e.target.value })}>
+                      {datos.estados.map((e) => (
+                        <option key={e.valor} value={e.valor}>
+                          {e.etiqueta}
                         </option>
                       ))}
                     </select>
                   </label>
+                </div>
+              </div>
+
+              <div className="seg-bloque">
+                <h4>Qué hace</h4>
+                <div className="camp-def-campos">
                   <label className="auto-campo">
-                    <span>Ya no sale si pasan</span>
-                    <input type="number" min={1} className="auto-input" value={f.venceValor} onChange={(e) => editar(f.clave, { venceValor: e.target.value === "" ? "" : String(entero(e.target.value, 0, 8760)) })} />
+                    <span>Acción</span>
+                    <select className="auto-input" value={f.accion} onChange={(e) => editar(f.clave, { accion: e.target.value as Accion })}>
+                      <option value="tarea">Crear una tarea para el ejecutivo</option>
+                      <option value="whatsapp">Mandar WhatsApp al cliente</option>
+                    </select>
+                  </label>
+                </div>
+                {f.accion === "whatsapp" ? (
+                  <div className="camp-def-campos">
+                    <label className="auto-campo seg-ancho">
+                      <span>Plantilla</span>
+                      <select className="auto-input" value={f.plantillaId ?? ""} onChange={(e) => editar(f.clave, { plantillaId: e.target.value || null })}>
+                        <option value="">Elige una plantilla de servicio</option>
+                        {f.plantillaId && !datos.plantillas.some((p) => p.id === f.plantillaId) && (
+                          <option value={f.plantillaId} disabled>
+                            La plantilla guardada ya no se puede usar
+                          </option>
+                        )}
+                        {datos.plantillas.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="auto-campo">
+                      <span>Ya no sale si pasan</span>
+                      <input type="number" min={1} className="auto-input" value={f.venceValor} onChange={(e) => editar(f.clave, { venceValor: e.target.value === "" ? "" : String(entero(e.target.value, 0, 8760)) })} />
+                    </label>
+                    <label className="auto-campo">
+                      <span>Unidad</span>
+                      <select className="auto-input" value={f.venceUnidad} onChange={(e) => editar(f.clave, { venceUnidad: e.target.value as Unidad })}>
+                        <option value="horas">Horas</option>
+                        <option value="dias">Días</option>
+                      </select>
+                    </label>
+                    <label className="auto-campo seg-ancho">
+                      <span>Solo para probar: teléfonos (10 dígitos, separados con coma)</span>
+                      <input type="text" inputMode="numeric" className="auto-input" placeholder="Vacío = a todos los clientes" value={f.prueba} onChange={(e) => editar(f.clave, { prueba: e.target.value })} />
+                    </label>
+                  </div>
+                ) : (
+                <div className="camp-def-campos">
+                  <label className="auto-campo seg-ancho">
+                    <span>Título</span>
+                    <input type="text" className="auto-input" maxLength={160} value={f.titulo} onChange={(e) => editar(f.clave, { titulo: e.target.value })} placeholder="Puedes usar {cliente}, {vin}, {campana}, {agencia}, {ejecutivo}" />
+                  </label>
+                  <label className="auto-campo seg-ancho">
+                    <span>Descripción (opcional)</span>
+                    <input type="text" className="auto-input" maxLength={1000} value={f.descripcion} onChange={(e) => editar(f.clave, { descripcion: e.target.value })} />
+                  </label>
+                  <label className="auto-campo">
+                    <span>Vence dentro de</span>
+                    <input type="number" min={0} className="auto-input" value={f.venceValor} placeholder="Sin fecha" onChange={(e) => editar(f.clave, { venceValor: e.target.value === "" ? "" : String(entero(e.target.value, 0, 8760)) })} />
                   </label>
                   <label className="auto-campo">
                     <span>Unidad</span>
@@ -327,56 +363,43 @@ export default function ReglasContrato() {
                       <option value="dias">Días</option>
                     </select>
                   </label>
-                  <label className="auto-campo seg-ancho">
-                    <span>Solo para probar: teléfonos (10 dígitos, separados con coma)</span>
-                    <input type="text" inputMode="numeric" className="auto-input" placeholder="Vacío = a todos los clientes" value={f.prueba} onChange={(e) => editar(f.clave, { prueba: e.target.value })} />
-                  </label>
                 </div>
-              ) : (
-              <div className="camp-def-campos">
-                <label className="auto-campo seg-ancho">
-                  <span>Título</span>
-                  <input type="text" className="auto-input" maxLength={160} value={f.titulo} onChange={(e) => editar(f.clave, { titulo: e.target.value })} placeholder="Puedes usar {cliente}, {vin}, {campana}, {agencia}, {ejecutivo}" />
-                </label>
-                <label className="auto-campo seg-ancho">
-                  <span>Descripción (opcional)</span>
-                  <input type="text" className="auto-input" maxLength={1000} value={f.descripcion} onChange={(e) => editar(f.clave, { descripcion: e.target.value })} />
-                </label>
-                <label className="auto-campo">
-                  <span>Vence dentro de</span>
-                  <input type="number" min={0} className="auto-input" value={f.venceValor} placeholder="Sin fecha" onChange={(e) => editar(f.clave, { venceValor: e.target.value === "" ? "" : String(entero(e.target.value, 0, 8760)) })} />
-                </label>
-                <label className="auto-campo">
-                  <span>Unidad</span>
-                  <select className="auto-input" value={f.venceUnidad} onChange={(e) => editar(f.clave, { venceUnidad: e.target.value as Unidad })}>
-                    <option value="horas">Horas</option>
-                    <option value="dias">Días</option>
-                  </select>
-                </label>
+                )}
               </div>
-              )}
+
+              <p className="rep-ayuda pt-auto-resumen">
+                <strong>Resumen:</strong> {frase(f)}
+                {f.resumen && f.resumen.pendientes + f.resumen.hechos + f.resumen.omitidos > 0 && (
+                  <>
+                    {" "}
+                    Hasta ahora: {f.resumen.pendientes} pendientes, {f.resumen.hechos} {f.accion === "whatsapp" ? "mandados" : "hechas"} y {f.resumen.omitidos}{" "}
+                    {f.accion === "whatsapp" ? "omitidos" : "omitidas"}.
+                  </>
+                )}
+              </p>
             </div>
+          ))}
+          {filas.length === 0 && <p className="auto-vacio">Todavía no hay reglas. Agrega la primera.</p>}
 
-            <p className="rep-ayuda">
-              <strong>Resumen:</strong> {frase(f)}
-              {f.resumen && f.resumen.pendientes + f.resumen.hechos + f.resumen.omitidos > 0 && (
-                <>
-                  {" "}
-                  Hasta ahora: {f.resumen.pendientes} pendientes, {f.resumen.hechos} {f.accion === "whatsapp" ? "mandados" : "hechas"} y {f.resumen.omitidos}{" "}
-                  {f.accion === "whatsapp" ? "omitidos" : "omitidas"}.
-                </>
-              )}
-            </p>
+          <div className="camp-def-agregar">
+            <button type="button" className="boton-secundario-claro auto-agregar" disabled={filas.length >= 20} onClick={() => cambiar((f) => [...f, nueva(datos.estados[2]?.valor ?? "orden_pago")])}>
+              Agregar regla
+            </button>
           </div>
-        ))}
-        {filas.length === 0 && <p className="auto-vacio">Todavía no hay reglas. Agrega la primera.</p>}
+        </section>
 
-        <div className="camp-def-agregar">
-          <button type="button" className="boton-secundario-claro auto-agregar" disabled={filas.length >= 20} onClick={() => cambiar((f) => [...f, nueva(datos.estados[2]?.valor ?? "orden_pago")])}>
-            Agregar regla
+        <div className="pt-auto-barra">
+          <EstadoGuardado
+            error={aviso?.tipo === "error" ? aviso.texto : null}
+            guardado={aviso?.tipo === "ok"}
+            pendiente={sucio}
+            reposo="La cobertura y las reglas se guardan juntas."
+          />
+          <button type="button" className="boton-guardar" disabled={!sucio || guardando} onClick={guardar}>
+            {guardando ? "Guardando…" : "Guardar"}
           </button>
         </div>
-      </section>
+      </div>
 
       <section className="rep-tarjeta">
         <h3>Lo último que pasó</h3>

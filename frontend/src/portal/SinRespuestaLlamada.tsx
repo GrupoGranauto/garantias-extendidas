@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
+import EstadoGuardado from "../componentes/EstadoGuardado";
+import { IconoAlerta, IconoChevron } from "../componentes/Iconos";
 import Interruptor from "../componentes/Interruptor";
 import { apiFetch } from "../lib/api";
 import { usePortal } from "./PortalProvider";
@@ -75,17 +77,26 @@ export default function SinRespuestaLlamada() {
 
   return (
     <section className="pm">
-      <header className="pm-cabecera">
+      <header className="pt-auto-cab">
         <h2>Sin respuesta a la llamada</h2>
-        <p>
-          Cuando a un lead se le registran las llamadas sin respuesta que elijas en su campaña actual, le llega solo el mensaje de
-          sin respuesta a la llamada. A cada lead le llega una sola vez por campaña.
-        </p>
-        <p className="campo-ayuda">
-          Sale al registrar la llamada que completa el número. Pasa por el mismo freno que cualquier mensaje: no le llega a quien
-          pidió la baja, ya tiene GE o ya pagó; si ese día ya recibió otro mensaje, se vuelve a intentar después. Nunca sale fuera
-          del horario de {datos.horario.inicio} a {datos.horario.fin}: lo que se registre fuera de horario sale en la siguiente apertura.
-        </p>
+        <p>Un WhatsApp para el lead que no contesta: sale solo al registrarse las llamadas sin respuesta que elijas.</p>
+        <details className="pt-auto-ayuda">
+          <summary>
+            <IconoChevron className="icono-inline pt-auto-ayuda-flecha" />
+            Cómo funciona
+          </summary>
+          <div className="pt-auto-ayuda-cuerpo">
+            <p>
+              Cuando a un lead se le registran las llamadas sin respuesta que elijas en su campaña actual, le llega solo el mensaje de
+              sin respuesta a la llamada. A cada lead le llega una sola vez por campaña.
+            </p>
+            <p>
+              Sale al registrar la llamada que completa el número. Pasa por el mismo freno que cualquier mensaje: no le llega a quien
+              pidió la baja, ya tiene garantía extendida o ya pagó; si ese día ya recibió otro mensaje, se vuelve a intentar después. Nunca sale fuera
+              del horario de {datos.horario.inicio} a {datos.horario.fin}: lo que se registre fuera de horario sale en la siguiente apertura.
+            </p>
+          </div>
+        </details>
       </header>
 
       <div className="pm-tarjetas">
@@ -109,11 +120,33 @@ export default function SinRespuestaLlamada() {
           return (
             <article key={c.campana} className={`pm-tarjeta${c.activa ? " pm-tarjeta-activa" : ""}`}>
               <div className="pm-tarjeta-titulo">
-                <h3>
-                  {c.etiqueta} {enPrueba && <span className="pm-prueba">Modo prueba</span>}
-                </h3>
-                <Interruptor etiqueta={b.activa ? "Encendido" : "Apagado"} activo={b.activa} onChange={(v) => cambiar({ activa: v })} />
+                <h3>{c.etiqueta}</h3>
+                <Interruptor etiqueta={b.activa ? "Encendida" : "Apagada"} activo={b.activa} onChange={(v) => cambiar({ activa: v })} />
               </div>
+
+              {enPrueba && (
+                <p className="pt-auto-prueba">
+                  <IconoAlerta className="icono-inline" />
+                  Modo prueba: solo les llega a {c.telefonos_prueba.length === 1 ? "1 teléfono" : `${n(c.telefonos_prueba.length)} teléfonos`}.
+                </p>
+              )}
+
+              <div className="pm-estado">
+                {!c.activa && <span>Apagada: no sale nada solo.</span>}
+                <span>
+                  Leads que ya llegaron al número de llamadas y esperan el mensaje: <strong>{n(c.esperando)}</strong>
+                </span>
+                <span>
+                  Mandados hoy: <strong>{n(c.enviados_hoy)}</strong>
+                </span>
+              </div>
+
+              {b.activa && !c.activa && c.esperando > 0 && !b.prueba.trim() && (
+                <Alerta tipo="info">
+                  Al encenderla le llega a los {n(c.esperando)} leads que ya llegaron al número de llamadas, si cumplen las reglas de
+                  la plantilla.
+                </Alerta>
+              )}
 
               <div className="campo-formulario">
                 <label htmlFor={`sr-plantilla-${c.campana}`}>Plantilla que se manda</label>
@@ -196,25 +229,8 @@ export default function SinRespuestaLlamada() {
                 <p className="campo-ayuda">Mientras haya alguno, el mensaje solo le llega a esos teléfonos. Sepáralos con coma.</p>
               </div>
 
-              <div className="pm-estado">
-                {!c.activa && <span>Apagado: no sale nada solo.</span>}
-                <span>
-                  Leads que ya llegaron al número de llamadas y esperan el mensaje: <strong>{n(c.esperando)}</strong>
-                </span>
-                <span>
-                  Mandados hoy: <strong>{n(c.enviados_hoy)}</strong>
-                </span>
-              </div>
-
-              {b.activa && !c.activa && c.esperando > 0 && !b.prueba.trim() && (
-                <Alerta tipo="info">
-                  Al encenderla le llega a los {n(c.esperando)} leads que ya llegaron al número de llamadas, si cumplen las reglas de
-                  la plantilla.
-                </Alerta>
-              )}
-
-              {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
               <div className="pm-acciones">
+                <EstadoGuardado error={aviso?.tipo === "error" ? aviso.texto : null} guardado={aviso?.tipo === "ok"} pendiente={sucia} />
                 <button type="button" className="boton-guardar" disabled={!sucia || guardando === c.campana} onClick={() => guardar(c.campana)}>
                   {guardando === c.campana ? "Guardando…" : "Guardar"}
                 </button>
