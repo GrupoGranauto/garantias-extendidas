@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { correoValido } from "../auth/validaciones";
+import { puedeEntrar } from "../auth/accesoPortal";
 import { usePortal } from "../portal/PortalProvider";
 import { supabase } from "../lib/supabase";
 import LayoutAuth from "../componentes/LayoutAuth";
@@ -23,8 +24,9 @@ export default function Login() {
   const [enviando, setEnviando] = useState(false);
 
   /**
-   * Cada portal tiene sus propios usuarios. Entrar por el subdominio
-   * equivocado no debe dar acceso, aunque la contraseña sea correcta.
+   * Cada portal tiene sus propios usuarios (más el administrador de
+   * plataforma). Entrar por el subdominio equivocado no debe dar acceso,
+   * aunque la contraseña sea correcta.
    *
    * Esto es la puerta visible; el aislamiento real lo hacen las políticas
    * RLS, que solo devuelven las filas de la sucursal del usuario.
@@ -35,18 +37,11 @@ export default function Login() {
 
     const { data: perfil } = await supabase
       .from("usuarios")
-      .select("sucursal_id, activo")
+      .select("rol, sucursal_id, activo")
       .eq("id", data.user.id)
       .maybeSingle();
 
-    if (!perfil?.activo) return false;
-
-    // Dominio raíz (sin sucursal): solo entra el administrador de plataforma
-    // (sucursal_id null). Antes esto regresaba "true" sin comprobar nada,
-    // así que cualquier cuenta de cualquier sucursal también entraba aquí.
-    if (!portal) return perfil.sucursal_id === null;
-
-    return perfil.sucursal_id === portal.id;
+    return puedeEntrar(perfil, portal?.id ?? null);
   }
 
   async function onSubmit(e: FormEvent) {

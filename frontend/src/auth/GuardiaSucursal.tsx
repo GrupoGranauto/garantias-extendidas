@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { apiFetch } from "../lib/api";
 import { usePortal } from "../portal/PortalProvider";
+import { puedeEntrar } from "./accesoPortal";
 import Cargador from "../componentes/Cargador";
 import PortalSucursalMarcador from "../paginas/PortalSucursalMarcador";
 import LayoutPanel from "../componentes/LayoutPanel";
@@ -84,7 +85,8 @@ type Perfil = {
  *    siquiera si quien entró es el administrador de plataforma: es la
  *    misma app (mismo build) sirviendo cualquier host, así que sin este
  *    chequeo un admin viendo granauto.ge.autoinsights.mx vería el panel
- *    completo ahí también.
+ *    completo ahí también. El administrador de plataforma sí entra al
+ *    portal de cualquier sucursal, y ahí ve lo mismo que su administrador.
  *
  * Monta en App.tsx sobre un comodín ("/*"), así que es dueña de TODO su
  * árbol de rutas: admin y portal son dos <Routes> internas completamente
@@ -102,16 +104,16 @@ export default function GuardiaSucursal() {
   }, []);
 
   useEffect(() => {
-    if (portal && perfil?.sucursal_id === portal.id) precargarPortal();
+    if (portal && puedeEntrar(perfil, portal.id)) precargarPortal();
   }, [portal, perfil]);
 
   if (cargando) return <Cargador pantalla />;
 
   // Host de una sucursal: nunca el panel de admin, sin importar quién sea.
   if (portal) {
-    // La cuenta no es de esta sucursal (no debería pasar: Login/AuthCallback ya
-    // rechazan esto al entrar). Defensa extra: tampoco aquí se le deja pasar.
-    if (perfil?.sucursal_id !== portal.id) {
+    // La cuenta no tiene acceso a esta sucursal (no debería pasar: Login/AuthCallback
+    // ya rechazan esto al entrar). Defensa extra: tampoco aquí se le deja pasar.
+    if (!puedeEntrar(perfil, portal.id)) {
       return (
         <PortalSucursalMarcador
           nombre={perfil?.nombre ?? null}

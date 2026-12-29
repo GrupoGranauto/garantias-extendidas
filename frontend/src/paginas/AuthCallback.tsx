@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { esperarSesion } from "../lib/esperarSesion";
 import { traducirError } from "../auth/errores";
+import { puedeEntrar } from "../auth/accesoPortal";
 import { usePortal } from "../portal/PortalProvider";
 import { supabase } from "../lib/supabase";
 import Alerta from "../componentes/Alerta";
@@ -30,16 +31,15 @@ export default function AuthCallback() {
         return;
       }
 
-      // Mismo chequeo que el login con contraseña: cada portal es de sus
-      // propios usuarios, entrar por el subdominio equivocado no da acceso
-      // aunque Google sí haya autenticado a la persona.
+      // Mismo chequeo que el login con contraseña: entrar por el subdominio
+      // equivocado no da acceso aunque Google sí haya autenticado a la persona.
       const { data: perfil } = await supabase
         .from("usuarios")
-        .select("sucursal_id, activo")
+        .select("rol, sucursal_id, activo")
         .eq("id", sesion.user.id)
         .maybeSingle();
 
-      const pertenece = Boolean(perfil?.activo) && perfil?.sucursal_id === (portal?.id ?? null);
+      const pertenece = puedeEntrar(perfil, portal?.id ?? null);
 
       if (!vivo) return;
 
