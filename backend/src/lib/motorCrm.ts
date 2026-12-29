@@ -314,14 +314,15 @@ export async function procesarEventosCrm(maximo = 500, tamanoLote = 50): Promise
 /**
  * Reglas por tiempo ("después de N horas en la etapa"). Revisa las oportunidades activas que ya
  * cumplieron el plazo y aún no tienen la tarea de ese ciclo (el ciclo es el instante en que
- * entraron a la etapa: si salen y vuelven, la regla puede correr otra vez). Con
+ * entraron a la etapa: si salen y vuelven, la regla puede correr otra vez). El ciclo viaja como texto: un Date de JavaScript
+ * pierde los microsegundos, el NOT EXISTS nunca lo reconocía y las primeras 200 oportunidades tapaban a las demás. Con
  * `solo_sin_contacto`, no dispara si ya hubo una llamada o WhatsApp desde que entró. Nunca dispara para
  * quien pidió no ser contactado, un número equivocado / no contactable o un lead con supresión vigente.
  */
 export async function procesarReglasPorTiempo(maximo = 200): Promise<number> {
   const pool = getPool();
   const { rows } = await pool.query(
-    `SELECT a.id AS aid, a.tipo, a.config, a.sucursal_id, o.id AS oid, o.entro_a_etapa_en AS ciclo,
+    `SELECT a.id AS aid, a.tipo, a.config, a.sucursal_id, o.id AS oid, o.entro_a_etapa_en::text AS ciclo,
             v.cliente, v.vin, v.campana, v.agencia, v.ejecutivo
        FROM crm_automatizaciones a
        JOIN crm_oportunidades o ON o.etapa_id = a.etapa_id AND o.estado_cartera = 'ACTIVA' AND o.estado = 'abierta'
@@ -336,6 +337,7 @@ export async function procesarReglasPorTiempo(maximo = 200): Promise<number> {
                WHERE x.oportunidad_id = o.id AND x.tipo IN ('llamada', 'whatsapp') AND coalesce(x.detalle->>'origen', '') <> 'migracion'
                  AND x.creado_en >= o.entro_a_etapa_en))
         AND NOT EXISTS (SELECT 1 FROM crm_ejecuciones e WHERE e.automatizacion_id = a.id AND e.oportunidad_id = o.id AND e.ciclo = o.entro_a_etapa_en)
+      ORDER BY o.entro_a_etapa_en, o.id
       LIMIT $1`,
     [maximo],
   );
@@ -347,7 +349,7 @@ export async function procesarReglasPorTiempo(maximo = 200): Promise<number> {
     try {
       await cliente.query("BEGIN");
       const { rowCount } = await cliente.query(
-        `INSERT INTO crm_ejecuciones (automatizacion_id, oportunidad_id, ciclo) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+        `INSERT INTO crm_ejecuciones (automatizacion_id, oportunidad_id, ciclo) VALUES ($1, $2, $3::timestamptz) ON CONFLICT DO NOTHING`,
         [r.aid, r.oid, r.ciclo],
       );
       if (rowCount) {
