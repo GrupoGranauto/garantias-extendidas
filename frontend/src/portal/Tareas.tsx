@@ -283,7 +283,7 @@ export default function Tareas() {
       : [];
 
   return (
-    <div className="pagina-formulario pt-tareas">
+    <div className="pagina-formulario pt-tareas pantalla-fija">
       <p className="pt-tareas-intro">
         Se crean solas cuando un lead entra a un estado con automatizaciones. Se cierran al registrar una llamada o un WhatsApp, al vender o perder el lead, o
         con la baja.
@@ -321,37 +321,40 @@ export default function Tareas() {
         )}
       </div>
 
-      {error && <Alerta tipo="error">{error}</Alerta>}
-      {!tareas && !error && <Cargador />}
+      {/* Al cambiar de Pendientes a Hechas, la lista empieza desde arriba. */}
+      <div key={filtro} className="pantalla-fija-cuerpo">
+        {error && <Alerta tipo="error">{error}</Alerta>}
+        {!tareas && !error && <Cargador />}
 
-      {tareas && tareas.length === 0 && (
-        <div className="marcador">
-          <strong>{filtro === "pendiente" ? "No hay tareas pendientes" : "Todavía no hay tareas hechas"}</strong>
-          <span>Las tareas aparecen cuando un lead entra a un estado con automatizaciones activas.</span>
-        </div>
-      )}
+        {tareas && tareas.length === 0 && (
+          <div className="marcador">
+            <strong>{filtro === "pendiente" ? "No hay tareas pendientes" : "Todavía no hay tareas hechas"}</strong>
+            <span>Las tareas aparecen cuando un lead entra a un estado con automatizaciones activas.</span>
+          </div>
+        )}
 
-      {filtro === "pendiente" && tareas && pendientes > tareas.length && (
-        <p className="pt-tareas-aviso">
-          Se muestran las primeras {tareas.length} de {pendientes} pendientes.
-        </p>
-      )}
+        {filtro === "pendiente" && tareas && pendientes > tareas.length && (
+          <p className="pt-tareas-aviso">
+            Se muestran las primeras {tareas.length} de {pendientes} pendientes.
+          </p>
+        )}
 
-      {grupos.map((g) => (
-        <section key={g.clave} className="pt-tareas-grupo" aria-labelledby={`pt-tareas-grupo-${g.clave}`}>
-          <h2 id={`pt-tareas-grupo-${g.clave}`} className={`pt-tareas-grupo-cab pt-tareas-grupo-${g.clave}`}>
-            {g.titulo}
-            <span className="pt-tareas-grupo-cuenta">{g.tareas.length}</span>
-          </h2>
-          <ul className="pt-tareas-lista">{g.tareas.map(fila)}</ul>
-        </section>
-      ))}
+        {grupos.map((g) => (
+          <section key={g.clave} className="pt-tareas-grupo" aria-labelledby={`pt-tareas-grupo-${g.clave}`}>
+            <h2 id={`pt-tareas-grupo-${g.clave}`} className={`pt-tareas-grupo-cab pt-tareas-grupo-${g.clave}`}>
+              {g.titulo}
+              <span className="pt-tareas-grupo-cuenta">{g.tareas.length}</span>
+            </h2>
+            <ul className="pt-tareas-lista">{g.tareas.map(fila)}</ul>
+          </section>
+        ))}
 
-      {filtro === "hecha" && tareas && tareas.length > 0 && (
-        <section className="pt-tareas-grupo pt-tareas-grupo-plano" aria-label="Tareas hechas">
-          <ul className="pt-tareas-lista">{tareas.map(fila)}</ul>
-        </section>
-      )}
+        {filtro === "hecha" && tareas && tareas.length > 0 && (
+          <section className="pt-tareas-grupo pt-tareas-grupo-plano" aria-label="Tareas hechas">
+            <ul className="pt-tareas-lista">{tareas.map(fila)}</ul>
+          </section>
+        )}
+      </div>
 
       {fichaId && <FichaOportunidad sucursalId={sucursalId} oportunidadId={fichaId} onCerrar={() => setFichaId(null)} onCambio={cargar} />}
     </div>

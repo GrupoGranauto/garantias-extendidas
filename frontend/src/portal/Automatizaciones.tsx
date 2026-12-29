@@ -438,9 +438,12 @@ export default function Automatizaciones() {
   else contenido = vistaEstados();
 
   return (
-    <div className="pagina-formulario pt-automatizaciones">
+    <div className="pagina-formulario pt-automatizaciones pantalla-fija">
       {apartados}
-      {contenido}
+      {/* Al cambiar de apartado, el contenido empieza desde arriba. */}
+      <div key={apartado} className="pantalla-fija-cuerpo">
+        {contenido}
+      </div>
     </div>
   );
 }

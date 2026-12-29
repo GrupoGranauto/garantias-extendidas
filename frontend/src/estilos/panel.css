@@ -294,6 +294,37 @@
 
 .panel-contenido { padding: 26px 26px 60px; }
 
+/* Pantalla fija: la página mide justo la ventana y no se desplaza; se desplaza lo que se queda con el resto del alto. Va en
+   la raíz de la página, y dentro:
+   - .pantalla-fija-lista: una tabla o un tablero que llega hasta abajo y se desplaza por dentro.
+   - .pantalla-fija-cuerpo: el contenido corrido (tarjetas, formularios) debajo de lo que se queda fijo.
+   Si la ventana es muy baja y no caben, vuelve a desplazarse la página. */
+.panel:has(.pantalla-fija) { min-height: 100dvh; }
+.panel-cuerpo:has(.pantalla-fija) { display: flex; flex-direction: column; height: 100dvh; }
+.panel-cuerpo:has(.pantalla-fija) > .panel-topbar { flex: none; }
+.panel-contenido:has(.pantalla-fija) { flex: 1; display: flex; flex-direction: column; min-height: 0; padding-bottom: 16px; }
+.pantalla-fija { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.pantalla-fija > * { flex: none; }
+
+.pantalla-fija > .pantalla-fija-lista { flex: 1; display: flex; flex-direction: column; min-height: 280px; }
+/* Con pocas filas mide lo que ellas; con muchas, llega al borde inferior y se desplaza por dentro. */
+.pantalla-fija-lista > .tabla-envoltura { flex: 0 1 auto; min-height: 0; overflow: auto; }
+
+/* Los márgenes negativos llevan la barra de desplazamiento al margen de la página y el contenido hasta el borde inferior.
+   Los 3px de relleno son para que no se corten los contornos de foco; --tope, donde se pegan los encabezados, los descuenta.
+   Sin relleno abajo: ahí se pegan las barras de guardar. */
+.pantalla-fija > .pantalla-fija-cuerpo {
+  --tope: -3px;
+  flex: 1;
+  min-height: 240px;
+  margin: -3px -14px -16px -3px;
+  padding: 3px 3px 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gris-300) transparent;
+}
+
 .panel-encabezado { margin-bottom: 22px; }
 .panel-encabezado h1 {
   margin: 0;
@@ -467,5 +498,9 @@
   .solo-movil { display: flex; }
 
   .panel-contenido { padding: 18px 16px 48px; }
+
+  /* En el teléfono el contenido corrido se desplaza con la página, como siempre. */
+  .panel-cuerpo:has(.pantalla-fija-cuerpo) { height: auto; }
+  .pantalla-fija > .pantalla-fija-cuerpo { --tope: var(--topbar-alto); min-height: 0; margin: 0; padding: 0; overflow: visible; }
 }
 

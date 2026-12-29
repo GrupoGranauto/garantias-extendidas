@@ -234,7 +234,7 @@ export default function InicioPortal() {
   ].filter(Boolean);
 
   return (
-    <div className="pagina-formulario inicio pt-inicio">
+    <div className="pagina-formulario inicio pt-inicio pantalla-fija">
       <header className="ini-encabezado">
         <h2 className="ini-saludo">
           {saludo()}
@@ -361,31 +361,6 @@ export default function InicioPortal() {
               </p>
             )}
           </section>
-
-          <section className="ini-tarjeta" aria-labelledby="ini-actividad-titulo">
-            <div className="ini-cab">
-              <h3 id="ini-actividad-titulo">Actividad reciente</h3>
-              <span className="ini-meta">Últimos 7 días</span>
-            </div>
-            {resumen.actividad.length === 0 ? (
-              <p className="ini-nota">Sin movimiento en la cartera esta semana. Aquí aparecerán las llamadas, los WhatsApp y los cambios de estado.</p>
-            ) : (
-              <ul className="ini-actividad">
-                {resumen.actividad.map((a, i) => (
-                  <li key={`${a.oportunidad_id}-${a.creado_en}-${i}`}>
-                    <button type="button" className="ini-actividad-fila" onClick={() => setFichaId(a.oportunidad_id)}>
-                      <span className="ini-actividad-icono">{iconoActividad(a.tipo)}</span>
-                      <span className="ini-actividad-texto">
-                        <strong>{a.cliente ?? "Sin nombre"}</strong> · {a.titulo}
-                        {a.autor && <small>{a.autor}</small>}
-                      </span>
-                      <span className="ini-actividad-cuando">{hace(a.creado_en)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </div>
 
         <div className="ini-columna">
@@ -433,6 +408,31 @@ export default function InicioPortal() {
                       <span style={{ width: `${(c.total / mayorCampana) * 100}%` }} />
                     </span>
                     <strong>{cifra(c.total)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="ini-tarjeta" aria-labelledby="ini-actividad-titulo">
+            <div className="ini-cab">
+              <h3 id="ini-actividad-titulo">Actividad reciente</h3>
+              <span className="ini-meta">Últimos 7 días</span>
+            </div>
+            {resumen.actividad.length === 0 ? (
+              <p className="ini-nota">Sin movimiento en la cartera esta semana. Aquí aparecerán las llamadas, los WhatsApp y los cambios de estado.</p>
+            ) : (
+              <ul className="ini-actividad">
+                {resumen.actividad.map((a, i) => (
+                  <li key={`${a.oportunidad_id}-${a.creado_en}-${i}`}>
+                    <button type="button" className="ini-actividad-fila" onClick={() => setFichaId(a.oportunidad_id)}>
+                      <span className="ini-actividad-icono">{iconoActividad(a.tipo)}</span>
+                      <span className="ini-actividad-texto">
+                        <strong>{a.cliente ?? "Sin nombre"}</strong> · {a.titulo}
+                        {a.autor && <small>{a.autor}</small>}
+                      </span>
+                      <span className="ini-actividad-cuando">{hace(a.creado_en)}</span>
+                    </button>
                   </li>
                 ))}
               </ul>

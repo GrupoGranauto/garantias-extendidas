@@ -2,7 +2,11 @@
 
 /* Orden de la pantalla: cartera y lista de quién recibe nuevas arriba, reglas a un lado y la
    sincronización (mantenimiento) al final y compacta. */
-.pt-equipo { display: flex; flex-direction: column; gap: 16px; }
+.pt-equipo,
+.pt-equipo > .pantalla-fija-cuerpo { display: flex; flex-direction: column; gap: 16px; }
+.pt-equipo > .pantalla-fija-cuerpo > * { flex: none; }
+/* Con el gap, deja aire al final del desplazamiento */
+.pt-equipo > .pantalla-fija-cuerpo::after { content: ""; }
 
 .pt-equipo .pt-equipo-descripcion { margin: 0; font-size: 13px; line-height: 1.5; color: var(--gris-600); }
 

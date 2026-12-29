@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Alerta from "../componentes/Alerta";
 import Cargador from "../componentes/Cargador";
 import Flotante from "../componentes/Flotante";
@@ -932,25 +932,41 @@ export default function BaseDatos() {
   const masivoEnSeleccion = enTabla && seleccion.length > 0;
   const campoOrden = orden && datos?.configurado ? datos.campos.find((c) => c.nombre_tecnico === orden.columna) : undefined;
 
-  // El embudo ocupa lo que queda de pantalla debajo de la cabecera: así solo se desplazan sus columnas.
-  const mostrarEmbudo = Boolean(datos?.configurado && !enTabla);
-  const raizRef = useRef<HTMLDivElement>(null);
-  const embudoRef = useRef<HTMLDivElement>(null);
-  const [inicioEmbudo, setInicioEmbudo] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const raiz = raizRef.current;
-    const el = embudoRef.current;
-    if (!mostrarEmbudo || !raiz || !el) return;
-    const medir = () => setInicioEmbudo(Math.round(el.getBoundingClientRect().top + window.scrollY));
-    medir();
-    const obs = new ResizeObserver(medir);
-    obs.observe(raiz);
-    window.addEventListener("resize", medir);
-    return () => {
-      obs.disconnect();
-      window.removeEventListener("resize", medir);
-    };
-  }, [mostrarEmbudo]);
+  // Conteo y páginas van en la barra de arriba, no en un pie: así la tabla llega hasta el borde inferior.
+  const hayPaginas = Boolean(datos?.configurado && enTabla && datos.filas.length > 0 && datos.total > datos.limite);
+  const conteoLeads = datos?.configurado ? (
+    <span className="pf-conteo">
+      <span>
+        {hayPaginas &&
+          `${((datos.pagina - 1) * datos.limite + 1).toLocaleString("es-MX")}–${Math.min(datos.pagina * datos.limite, datos.total).toLocaleString("es-MX")} de `}
+        <strong>{datos.total.toLocaleString("es-MX")}</strong>{" "}
+        {datos.embudo ? (datos.total === 1 ? "lead" : "leads") : datos.total === 1 ? "registro" : "registros"}
+      </span>
+      {hayPaginas && (
+        <span className="bd-paginas" role="group" aria-label="Páginas de la tabla">
+          <button type="button" aria-label="Página anterior" title="Página anterior" disabled={pagina <= 1} onClick={() => setPagina((p) => p - 1)}>
+            <IconoChevron className="icono-inline" />
+          </button>
+          <button
+            type="button"
+            aria-label="Página siguiente"
+            title="Página siguiente"
+            disabled={datos.pagina * datos.limite >= datos.total}
+            onClick={() => setPagina((p) => p + 1)}
+          >
+            <IconoChevron className="icono-inline" />
+          </button>
+        </span>
+      )}
+    </span>
+  ) : null;
+
+  // Al cambiar de página, la tabla empieza desde arriba.
+  const tablaRef = useRef<HTMLDivElement>(null);
+  const paginaVista = datos?.configurado ? datos.pagina : 1;
+  useEffect(() => {
+    if (tablaRef.current) tablaRef.current.scrollTop = 0;
+  }, [paginaVista]);
 
   const campoOpciones = (nombre: string): Opcion[] =>
     (datos?.configurado ? datos.campos.find((c) => c.nombre_tecnico === nombre)?.opciones : null) ?? [];
@@ -959,7 +975,7 @@ export default function BaseDatos() {
   const alternarFila = (id: string) => setSeleccion((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   return (
-    <div ref={raizRef} className="pagina-formulario pt-base-datos">
+    <div className="pagina-formulario pt-base-datos pantalla-fija">
       {error && (
         <div className="aviso-formulario">
           <Alerta tipo="error">{error}</Alerta>
@@ -995,10 +1011,7 @@ export default function BaseDatos() {
             onLimpiar={limpiarTodo}
             conteo={
               <>
-              <span className="pf-conteo">
-                <strong>{datos.total.toLocaleString("es-MX")}</strong>{" "}
-                {datos.embudo ? (datos.total === 1 ? "lead" : "leads") : datos.total === 1 ? "registro" : "registros"}
-              </span>
+              {conteoLeads}
               {enTabla && orden && (
                 <button
                   type="button"
@@ -1149,6 +1162,7 @@ export default function BaseDatos() {
               Limpiar
             </button>
           )}
+          {enTabla && conteoLeads}
         </div>
       )}
 
@@ -1175,11 +1189,7 @@ export default function BaseDatos() {
       )}
 
       {datos?.configurado && !enTabla && (
-        <div
-          ref={embudoRef}
-          className="bd-embudo"
-          style={inicioEmbudo !== null ? ({ "--alto-cabecera-bd": `${inicioEmbudo}px` } as CSSProperties) : undefined}
-        >
+        <div className="pantalla-fija-lista">
           <Embudo
             sucursalId={sucursalId}
             parametros={parametrosFiltro}
@@ -1212,8 +1222,8 @@ export default function BaseDatos() {
       )}
 
       {datos?.configurado && enTabla && datos.filas.length > 0 && (
-        <>
-          <div className={`tabla-envoltura${cargando ? " tabla-cargando" : ""}`}>
+        <div className="pantalla-fija-lista">
+          <div ref={tablaRef} className={`tabla-envoltura${cargando ? " tabla-cargando" : ""}`}>
             <table className="tabla tabla-datos">
               <thead>
                 <tr>
@@ -1280,31 +1290,7 @@ export default function BaseDatos() {
               </tbody>
             </table>
           </div>
-
-          <footer className="barra-acciones">
-            <p>
-              {(datos.pagina - 1) * datos.limite + 1}–{Math.min(datos.pagina * datos.limite, datos.total)} de {datos.total}
-            </p>
-            <div className="pagina-acciones">
-              <button
-                type="button"
-                className="boton-secundario-claro"
-                disabled={pagina <= 1}
-                onClick={() => setPagina((p) => p - 1)}
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                className="boton-secundario-claro"
-                disabled={datos.pagina * datos.limite >= datos.total}
-                onClick={() => setPagina((p) => p + 1)}
-              >
-                Siguiente
-              </button>
-            </div>
-          </footer>
-        </>
+        </div>
       )}
 
       {fichaId && (

@@ -1,6 +1,10 @@
 /* Portal de sucursal: automatizaciones. Se carga después de formulario.css, así que gana a igual especificidad. */
 
-.pt-automatizaciones { display: flex; flex-direction: column; gap: 16px; }
+.pt-automatizaciones,
+.pt-automatizaciones > .pantalla-fija-cuerpo { display: flex; flex-direction: column; gap: 16px; }
+.pt-automatizaciones > .pantalla-fija-cuerpo > * { flex: none; }
+/* Con el gap, deja aire al final del desplazamiento */
+.pt-automatizaciones > .pantalla-fija-cuerpo::after { content: ""; }
 
 /* ---------- Navegación de apartados: tres grupos rotulados con pestañas subrayadas ---------- */
 

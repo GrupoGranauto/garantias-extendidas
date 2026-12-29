@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import Cargador from "../componentes/Cargador";
 import { IconoChat, IconoLlamada } from "../componentes/Iconos";
@@ -80,25 +80,6 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
   }, [base, version]);
 
   useEffect(cargar, [cargar]);
-
-  // El tablero ocupa desde donde empieza hasta el borde inferior de la ventana y tiene un solo desplazamiento (vertical
-  // y horizontal) para todas las columnas; las columnas ya no se desplazan por separado.
-  const tableroRef = useRef<HTMLDivElement>(null);
-  const [alto, setAlto] = useState<number | null>(null);
-  const listo = Boolean(datos && datos.configurado);
-  useLayoutEffect(() => {
-    const el = tableroRef.current;
-    if (!el) return;
-    const medir = () => setAlto(Math.max(360, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 16)));
-    medir();
-    window.addEventListener("resize", medir);
-    const ro = new ResizeObserver(medir);
-    if (el.parentElement) ro.observe(el.parentElement);
-    return () => {
-      window.removeEventListener("resize", medir);
-      ro.disconnect();
-    };
-  }, [listo]);
 
   async function verMas(columna: Columna) {
     setCargandoMas(columna.id);
@@ -198,7 +179,7 @@ export default function Embudo({ sucursalId, parametros, version, onAviso, onAbr
   return (
     <>
       <DragDropContext onDragEnd={alSoltar}>
-        <div ref={tableroRef} className="embudo" style={alto ? { height: alto } : undefined}>
+        <div className="embudo">
           <div className="embudo-filas">
           {datos.etapas.map((col) => (
             <section key={col.id} className="embudo-col" style={{ "--etapa": col.color } as CSSProperties}>

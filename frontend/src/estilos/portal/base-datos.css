@@ -218,6 +218,26 @@
 /* Conteo y orden (dentro de la barra) */
 .pt-base-datos .pf-conteo { font-size: 13px; color: var(--gris-600); }
 .pt-base-datos .pf-conteo strong { font-size: 15px; font-weight: 600; color: var(--gris-900); font-variant-numeric: tabular-nums; }
+.pt-base-datos .bd-paginas { display: inline-flex; align-self: center; margin-left: 4px; }
+.pt-base-datos .bd-paginas button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--gris-700);
+  background: #fff;
+  border: 1px solid var(--gris-300);
+  cursor: pointer;
+}
+.pt-base-datos .bd-paginas button:first-child { border-radius: 7px 0 0 7px; }
+.pt-base-datos .bd-paginas button:last-child { margin-left: -1px; border-radius: 0 7px 7px 0; }
+.pt-base-datos .bd-paginas button:hover:not(:disabled) { color: var(--gris-900); background: var(--gris-100); }
+.pt-base-datos .bd-paginas button:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--marca); outline-offset: 1px; }
+.pt-base-datos .bd-paginas button:disabled { color: var(--gris-300); cursor: default; }
+.pt-base-datos .bd-paginas .icono-inline { width: 14px; height: 14px; margin: 0; }
+.pt-base-datos .bd-paginas button:first-child .icono-inline { transform: rotate(90deg); }
+.pt-base-datos .bd-paginas button:last-child .icono-inline { transform: rotate(-90deg); }
 .pt-base-datos .bd-chip-orden {
   display: inline-flex;
   align-items: center;
@@ -262,7 +282,7 @@
 .pt-base-datos.bd-personalizar .bd-personalizar-opcion strong { font-size: 13px; color: var(--gris-900); }
 .pt-base-datos.bd-personalizar .bd-personalizar-opcion small { font-size: 12px; color: var(--gris-500); }
 
-/* ---------- Embudo: un solo desplazamiento para todo el tablero (la altura la pone Embudo.tsx) ---------- */
+/* ---------- Embudo ---------- */
 .pt-base-datos .embudo-filas { gap: 10px; }
 .pt-base-datos .embudo-col { background: var(--gris-50); border-color: var(--gris-200); border-radius: 10px; }
 .pt-base-datos .embudo-col-cab { gap: 8px; padding: 10px 12px 9px; background: var(--gris-50); border-radius: 10px 10px 0 0; }
@@ -310,7 +330,7 @@
 /* ---------- Tabla: lista densa, estilo CRM ----------
    Encabezado blanco y pegado arriba al desplazar, filas de 42px, sin rejilla vertical y las
    celdas editables como texto (el borde sale al pasar el cursor o al editar). */
-.pt-base-datos .tabla-envoltura { max-height: max(380px, calc(100vh - 250px)); overflow: auto; border-radius: 10px; box-shadow: none; }
+.pt-base-datos .tabla-envoltura { border-radius: 10px; box-shadow: none; }
 /* Cada columna mide lo que su contenido; si sobra espacio se reparte, si falta se desplaza de lado. */
 .pt-base-datos .tabla-datos { width: max-content; min-width: 100%; font-size: 13px; }
 .pt-base-datos .tabla-datos td:has(.celda-cliente) { min-width: 240px; }
@@ -344,8 +364,6 @@
 .pt-base-datos .celda-avatar { width: 26px; height: 26px; font-size: 10.5px; font-weight: 600; color: var(--gris-600); background: var(--gris-100); }
 .pt-base-datos .tabla-datos .celda-enlace { font-weight: 600; color: var(--gris-900); }
 .pt-base-datos .tabla-datos .celda-enlace:hover { color: var(--marca); text-decoration: none; }
-.pt-base-datos .tabla-envoltura + .barra-acciones { padding-top: 10px; }
-.pt-base-datos .tabla-envoltura + .barra-acciones p { font-variant-numeric: tabular-nums; }
 
 /* ---------- Acciones sobre la selección ---------- */
 /* Borde neutro (no de alerta) y pegada bajo la barra superior al desplazarse. */

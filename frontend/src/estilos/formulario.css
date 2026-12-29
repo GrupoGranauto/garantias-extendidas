@@ -1176,7 +1176,7 @@ a.boton-secundario-claro { text-decoration: none; }
   position: sticky;
   /* Menos que la topbar (sticky, z-index 30) y el preview queda pegado
      DETRÁS de ella al hacer scroll — se ve "cortado" por arriba. */
-  top: calc(var(--topbar-alto) + 16px);
+  top: calc(var(--tope, var(--topbar-alto)) + 16px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1856,9 +1856,9 @@ a.boton-secundario-claro { text-decoration: none; }
 
 /* ---------- Embudo (tablero por estados) ---------- */
 /* Las columnas reparten el ancho disponible; con muchas, se desplaza a lo ancho. Un solo desplazamiento para todo el
-   tablero (Embudo.tsx le da la altura hasta el borde de la ventana); las columnas crecen con sus tarjetas, todas a la
+   tablero (ocupa el alto que le deja su contenedor, .pantalla-fija-lista); las columnas crecen con sus tarjetas, todas a la
    altura de la más larga, y su encabezado se queda arriba al bajar. */
-.embudo { overflow: auto; height: calc(100vh - 290px); min-height: 360px; padding: 0 2px 2px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--gris-300) transparent; }
+.embudo { flex: 1; min-height: 0; overflow: auto; padding: 0 2px 2px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--gris-300) transparent; }
 .embudo::-webkit-scrollbar { width: 10px; height: 10px; }
 .embudo::-webkit-scrollbar-thumb { background: var(--gris-300); border: 2px solid transparent; border-radius: 999px; background-clip: padding-box; }
 .embudo::-webkit-scrollbar-thumb:hover { background-color: var(--gris-400); }

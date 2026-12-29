@@ -480,7 +480,7 @@ export default function PlantillaFormulario() {
   );
 
   return (
-    <form onSubmit={onSubmit} className="pagina-formulario pt-plantillas pt-formulario">
+    <form onSubmit={onSubmit} className="pagina-formulario pt-plantillas pt-formulario pantalla-fija">
       {/* El título y la ruta («Plantillas / Nueva plantilla») ya van en la barra superior */}
       <div className="pt-barra">
         <p className="pt-descripcion">
@@ -493,6 +493,8 @@ export default function PlantillaFormulario() {
           </span>
         )}
       </div>
+
+      <div className="pantalla-fija-cuerpo">
 
       {error && (
         <div className="aviso-formulario" ref={avisoRef}>
@@ -961,6 +963,7 @@ export default function PlantillaFormulario() {
             </div>
           </div>
         </aside>
+      </div>
       </div>
 
       <footer className="barra-acciones">

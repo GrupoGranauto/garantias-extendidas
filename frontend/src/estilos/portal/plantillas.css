@@ -39,6 +39,9 @@
   border-bottom: 1px solid var(--gris-200);
 }
 .pt-plantillas.pt-formulario .pt-barra .pastilla { flex: none; }
+/* Los botones de guardar se quedan abajo, a la vista, mientras se desplaza el formulario */
+.pt-plantillas.pt-formulario > .pantalla-fija-cuerpo { margin-bottom: 0; }
+.pt-plantillas.pt-formulario > .barra-acciones { border-top: 1px solid var(--gris-200); }
 
 /* ---------- Búsqueda y filtros por estado ---------- */
 .pt-plantillas .pt-filtros {

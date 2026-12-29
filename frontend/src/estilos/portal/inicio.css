@@ -260,8 +260,35 @@
 .pt-inicio .ini-campana-barra span { display: block; height: 100%; min-width: 4px; background: var(--gris-400); border-radius: 999px; }
 .pt-inicio .ini-campanas strong { min-width: 32px; font-weight: 600; text-align: right; color: var(--gris-900); font-variant-numeric: tabular-nums; }
 
-/* ---------- Pantallas medianas y chicas ---------- */
+/* ---------- Pantalla fija (dos columnas): se desplazan las listas, no la página ---------- */
+/* Si una columna no cabe, se desplaza esa columna. */
+@media (min-width: 1281px) {
+  .pt-inicio .ini-rejilla { flex: 1; grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 240px; }
+  .pt-inicio .ini-columna { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gris-300) transparent; }
+  .pt-inicio .ini-columna > .ini-tarjeta { flex: none; }
+  .pt-inicio .ini-leyenda li,
+  .pt-inicio .ini-campanas li { padding: 6px 0; }
+}
+/* Con alto suficiente, los leads y la actividad se ajustan a lo que queda y se desplazan por dentro. */
+@media (min-width: 1281px) and (min-height: 910px) {
+  .pt-inicio .ini-columna > .ini-tarjeta:has(.ini-tabla) { flex: 0 1 auto; min-height: 220px; }
+  .pt-inicio .ini-columna > .ini-tarjeta:has(.ini-actividad) { flex: 0 1 auto; min-height: 140px; }
+  .pt-inicio .ini-cab,
+  .pt-inicio .ini-pie,
+  .pt-inicio .ini-tabla-fila { flex: none; }
+  .pt-inicio .ini-tabla,
+  .pt-inicio .ini-actividad { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--gris-300) transparent; }
+  .pt-inicio .ini-tabla-cab { position: sticky; top: 0; z-index: 1; flex: none; background: #fff; }
+}
+/* Laptops: columnas un poco más angostas para que la lista de leads no se salga de su tarjeta. */
+@media (min-width: 1281px) and (max-width: 1500px) {
+  .pt-inicio .ini-tabla-cab,
+  .pt-inicio .ini-tabla-fila { grid-template-columns: minmax(150px, 1.6fr) minmax(76px, 0.6fr) minmax(108px, 0.8fr) minmax(96px, 0.9fr) minmax(165px, 0.9fr); }
+}
+
+/* ---------- Pantallas medianas y chicas: una columna, y la página se desplaza ---------- */
 @media (max-width: 1280px) {
+  .panel-cuerpo:has(.pt-inicio) { height: auto; }
   .pt-inicio .ini-rejilla { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1100px) {

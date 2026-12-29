@@ -311,7 +311,7 @@ export default function Equipo() {
   const totalTareas = estado.carga.reduce((s, c) => s + c.tareas_pendientes, 0);
 
   return (
-    <div className="pagina-formulario pt-equipo">
+    <div className="pagina-formulario pt-equipo pantalla-fija">
       <p className="pt-equipo-descripcion">
         Define quién recibe las oportunidades nuevas, reparte la cartera cuando alguien se ausenta y fija las reglas del embudo.
       </p>
@@ -322,237 +322,239 @@ export default function Equipo() {
         </Alerta>
       )}
 
-      <div className="pt-equipo-rejilla">
-        <section className="rep-tarjeta pt-equipo-tarjeta pt-equipo-cartera">
-          <div className="pt-equipo-cab">
-            <h3>Cartera por ejecutivo</h3>
-            <p>Oportunidades abiertas y tareas pendientes de cada quien. Si alguien se ausenta, reasigna su cartera.</p>
-          </div>
-          <div className="tabla-envoltura pt-equipo-envoltura">
-            <table className="tabla pt-equipo-tabla">
-              <thead>
-                <tr>
-                  <th>Ejecutivo</th>
-                  <th className="pt-equipo-num">Abiertas</th>
-                  <th className="pt-equipo-num">Tareas pendientes</th>
-                  <th className="pt-equipo-col-accion">
-                    <span className="pt-equipo-oculto">Acciones</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {estado.carga.map((c) => {
-                  const elegido = de === c.ejecutivo;
-                  return (
-                    <Fragment key={c.ejecutivo}>
-                      <tr className={elegido ? "pt-equipo-fila-elegida" : undefined}>
-                        <td>
-                          <span className="pt-equipo-ejecutivo">
-                            <span className="pt-equipo-avatar" aria-hidden="true">
-                              {iniciales(c.ejecutivo)}
+      <div className="pantalla-fija-cuerpo">
+        <div className="pt-equipo-rejilla">
+          <section className="rep-tarjeta pt-equipo-tarjeta pt-equipo-cartera">
+            <div className="pt-equipo-cab">
+              <h3>Cartera por ejecutivo</h3>
+              <p>Oportunidades abiertas y tareas pendientes de cada quien. Si alguien se ausenta, reasigna su cartera.</p>
+            </div>
+            <div className="tabla-envoltura pt-equipo-envoltura">
+              <table className="tabla pt-equipo-tabla">
+                <thead>
+                  <tr>
+                    <th>Ejecutivo</th>
+                    <th className="pt-equipo-num">Abiertas</th>
+                    <th className="pt-equipo-num">Tareas pendientes</th>
+                    <th className="pt-equipo-col-accion">
+                      <span className="pt-equipo-oculto">Acciones</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {estado.carga.map((c) => {
+                    const elegido = de === c.ejecutivo;
+                    return (
+                      <Fragment key={c.ejecutivo}>
+                        <tr className={elegido ? "pt-equipo-fila-elegida" : undefined}>
+                          <td>
+                            <span className="pt-equipo-ejecutivo">
+                              <span className="pt-equipo-avatar" aria-hidden="true">
+                                {iniciales(c.ejecutivo)}
+                              </span>
+                              <span className="pt-equipo-ejecutivo-nombre">{c.ejecutivo}</span>
+                              {estado.roster.includes(c.ejecutivo) && <span className="pastilla pastilla-neutral">Recibe nuevas</span>}
                             </span>
-                            <span className="pt-equipo-ejecutivo-nombre">{c.ejecutivo}</span>
-                            {estado.roster.includes(c.ejecutivo) && <span className="pastilla pastilla-neutral">Recibe nuevas</span>}
-                          </span>
-                        </td>
-                        <td className="pt-equipo-num">{num(c.abiertas)}</td>
-                        <td className="pt-equipo-num">{num(c.tareas_pendientes)}</td>
-                        <td className="pt-equipo-col-accion">
-                          <button
-                            type="button"
-                            className="boton-tenue"
-                            disabled={c.abiertas === 0}
-                            aria-expanded={elegido}
-                            onClick={() => {
-                              setDe(c.ejecutivo);
-                              setA("");
-                              setSimulacion(null);
-                            }}
-                          >
-                            Reasignar cartera
-                          </button>
-                        </td>
-                      </tr>
+                          </td>
+                          <td className="pt-equipo-num">{num(c.abiertas)}</td>
+                          <td className="pt-equipo-num">{num(c.tareas_pendientes)}</td>
+                          <td className="pt-equipo-col-accion">
+                            <button
+                              type="button"
+                              className="boton-tenue"
+                              disabled={c.abiertas === 0}
+                              aria-expanded={elegido}
+                              onClick={() => {
+                                setDe(c.ejecutivo);
+                                setA("");
+                                setSimulacion(null);
+                              }}
+                            >
+                              Reasignar cartera
+                            </button>
+                          </td>
+                        </tr>
 
-                      {elegido && (
-                        <tr className="pt-equipo-fila-reasignar">
-                          <td colSpan={4}>
-                            <div className="pt-equipo-reasignar">
-                              <div className="pt-equipo-reasignar-cab">
-                                <strong>Reasignar la cartera abierta de {de}</strong>
-                                <span>
-                                  {num(c.abiertas)} oportunidades abiertas; se mueven con sus tareas pendientes.
-                                </span>
-                              </div>
-                              <div className="pt-equipo-reasignar-controles">
-                                <label htmlFor={idDestino}>Pasar a</label>
-                                <select
-                                  id={idDestino}
-                                  className="auto-input pt-equipo-destino"
-                                  value={a}
-                                  onChange={(e) => {
-                                    setA(e.target.value);
-                                    setSimulacion(null);
-                                  }}
-                                >
-                                  <option value="">Repartir de forma equilibrada entre el resto del equipo</option>
-                                  {estado.roster
-                                    .filter((n) => n !== de)
-                                    .map((n) => (
-                                      <option key={n} value={n}>
-                                        Pasar todo a {n}
-                                      </option>
-                                    ))}
-                                </select>
-                                <div className="pt-equipo-acciones">
-                                  <button type="button" className="boton-tenue" onClick={() => setDe(null)}>
-                                    Cancelar
-                                  </button>
-                                  <button type="button" className="boton-secundario-claro" disabled={guardando} onClick={() => reasignar(true)}>
-                                    Ver qué pasaría
-                                  </button>
+                        {elegido && (
+                          <tr className="pt-equipo-fila-reasignar">
+                            <td colSpan={4}>
+                              <div className="pt-equipo-reasignar">
+                                <div className="pt-equipo-reasignar-cab">
+                                  <strong>Reasignar la cartera abierta de {de}</strong>
+                                  <span>
+                                    {num(c.abiertas)} oportunidades abiertas; se mueven con sus tareas pendientes.
+                                  </span>
                                 </div>
-                              </div>
-
-                              {simulacion && (
-                                <div className="pt-equipo-simulacion">
-                                  <p>
-                                    Se moverían <strong>{num(simulacion.total)}</strong> oportunidades (con sus tareas pendientes):
-                                  </p>
-                                  <ul>
-                                    {simulacion.destinos.map((d) => (
-                                      <li key={d.ejecutivo}>
-                                        <span>{d.ejecutivo}</span>
-                                        <span className="pt-equipo-num">{num(d.cantidad)}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
+                                <div className="pt-equipo-reasignar-controles">
+                                  <label htmlFor={idDestino}>Pasar a</label>
+                                  <select
+                                    id={idDestino}
+                                    className="auto-input pt-equipo-destino"
+                                    value={a}
+                                    onChange={(e) => {
+                                      setA(e.target.value);
+                                      setSimulacion(null);
+                                    }}
+                                  >
+                                    <option value="">Repartir de forma equilibrada entre el resto del equipo</option>
+                                    {estado.roster
+                                      .filter((n) => n !== de)
+                                      .map((n) => (
+                                        <option key={n} value={n}>
+                                          Pasar todo a {n}
+                                        </option>
+                                      ))}
+                                  </select>
                                   <div className="pt-equipo-acciones">
-                                    <button
-                                      type="button"
-                                      className="boton-guardar"
-                                      disabled={guardando || simulacion.total === 0}
-                                      onClick={() => reasignar(false)}
-                                    >
-                                      Confirmar reasignación
+                                    <button type="button" className="boton-tenue" onClick={() => setDe(null)}>
+                                      Cancelar
+                                    </button>
+                                    <button type="button" className="boton-secundario-claro" disabled={guardando} onClick={() => reasignar(true)}>
+                                      Ver qué pasaría
                                     </button>
                                   </div>
                                 </div>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-                {estado.carga.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="pt-equipo-tabla-vacia">
-                      Todavía no hay cartera asignada a ningún ejecutivo.
-                    </td>
-                  </tr>
+
+                                {simulacion && (
+                                  <div className="pt-equipo-simulacion">
+                                    <p>
+                                      Se moverían <strong>{num(simulacion.total)}</strong> oportunidades (con sus tareas pendientes):
+                                    </p>
+                                    <ul>
+                                      {simulacion.destinos.map((d) => (
+                                        <li key={d.ejecutivo}>
+                                          <span>{d.ejecutivo}</span>
+                                          <span className="pt-equipo-num">{num(d.cantidad)}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                    <div className="pt-equipo-acciones">
+                                      <button
+                                        type="button"
+                                        className="boton-guardar"
+                                        disabled={guardando || simulacion.total === 0}
+                                        onClick={() => reasignar(false)}
+                                      >
+                                        Confirmar reasignación
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  {estado.carga.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="pt-equipo-tabla-vacia">
+                        Todavía no hay cartera asignada a ningún ejecutivo.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+                {estado.carga.length > 1 && (
+                  <tfoot>
+                    <tr>
+                      <td>Total</td>
+                      <td className="pt-equipo-num">{num(totalAbiertas)}</td>
+                      <td className="pt-equipo-num">{num(totalTareas)}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
                 )}
-              </tbody>
-              {estado.carga.length > 1 && (
-                <tfoot>
-                  <tr>
-                    <td>Total</td>
-                    <td className="pt-equipo-num">{num(totalAbiertas)}</td>
-                    <td className="pt-equipo-num">{num(totalTareas)}</td>
-                    <td />
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
-        </section>
-
-        <div className="pt-equipo-columna">
-          <section className="rep-tarjeta pt-equipo-tarjeta">
-            <div className="pt-equipo-cab">
-              <h3>Reciben oportunidades nuevas</h3>
-              <p>Cada oportunidad nueva se asigna al ejecutivo de esta lista con menos cartera abierta.</p>
+              </table>
             </div>
-            <ul className="pt-equipo-roster">
-              {roster.map((n) => (
-                <li key={n}>
-                  <span className="pt-equipo-avatar" aria-hidden="true">
-                    {iniciales(n)}
-                  </span>
-                  <span className="pt-equipo-roster-nombre">
-                    {n}
-                    <small>
-                      {abiertasDe.has(n) ? `${num(abiertasDe.get(n))} abiertas` : "Sin cartera todavía"}
-                      {!estado.roster.includes(n) ? " · sin guardar" : ""}
-                    </small>
-                  </span>
-                  <button type="button" className="auto-quitar" aria-label={`Quitar a ${n}`} onClick={() => setRoster(roster.filter((x) => x !== n))}>
-                    <IconoXMarca className="icono-inline" />
-                  </button>
-                </li>
-              ))}
-              {roster.length === 0 && (
-                <li className="pt-equipo-roster-vacio">
-                  <IconoAlerta className="icono-inline" />
-                  Sin ejecutivos: las oportunidades nuevas no se podrán asignar.
-                </li>
-              )}
-            </ul>
-            <div className="pt-equipo-agregar">
-              <input
-                type="text"
-                className="auto-input"
-                placeholder="Nombre del ejecutivo"
-                aria-label="Nombre del ejecutivo que se agrega"
-                list={idSugerencias}
-                maxLength={80}
-                value={nuevo}
-                onChange={(e) => setNuevo(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && agregar()}
-              />
-              <datalist id={idSugerencias}>
-                {sugerencias.map((n) => (
-                  <option key={n} value={n} />
+          </section>
+
+          <div className="pt-equipo-columna">
+            <section className="rep-tarjeta pt-equipo-tarjeta">
+              <div className="pt-equipo-cab">
+                <h3>Reciben oportunidades nuevas</h3>
+                <p>Cada oportunidad nueva se asigna al ejecutivo de esta lista con menos cartera abierta.</p>
+              </div>
+              <ul className="pt-equipo-roster">
+                {roster.map((n) => (
+                  <li key={n}>
+                    <span className="pt-equipo-avatar" aria-hidden="true">
+                      {iniciales(n)}
+                    </span>
+                    <span className="pt-equipo-roster-nombre">
+                      {n}
+                      <small>
+                        {abiertasDe.has(n) ? `${num(abiertasDe.get(n))} abiertas` : "Sin cartera todavía"}
+                        {!estado.roster.includes(n) ? " · sin guardar" : ""}
+                      </small>
+                    </span>
+                    <button type="button" className="auto-quitar" aria-label={`Quitar a ${n}`} onClick={() => setRoster(roster.filter((x) => x !== n))}>
+                      <IconoXMarca className="icono-inline" />
+                    </button>
+                  </li>
                 ))}
-              </datalist>
-              <button type="button" className="boton-secundario-claro" onClick={agregar} disabled={nuevo.trim() === ""}>
-                Agregar
-              </button>
-            </div>
-            {sinCartera && (
-              <p className="pt-equipo-pista">
-                <IconoAlerta className="icono-inline" />
-                Este nombre no tiene cartera. Revisa que esté escrito igual que en la base de clientes.
+                {roster.length === 0 && (
+                  <li className="pt-equipo-roster-vacio">
+                    <IconoAlerta className="icono-inline" />
+                    Sin ejecutivos: las oportunidades nuevas no se podrán asignar.
+                  </li>
+                )}
+              </ul>
+              <div className="pt-equipo-agregar">
+                <input
+                  type="text"
+                  className="auto-input"
+                  placeholder="Nombre del ejecutivo"
+                  aria-label="Nombre del ejecutivo que se agrega"
+                  list={idSugerencias}
+                  maxLength={80}
+                  value={nuevo}
+                  onChange={(e) => setNuevo(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && agregar()}
+                />
+                <datalist id={idSugerencias}>
+                  {sugerencias.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
+                <button type="button" className="boton-secundario-claro" onClick={agregar} disabled={nuevo.trim() === ""}>
+                  Agregar
+                </button>
+              </div>
+              {sinCartera && (
+                <p className="pt-equipo-pista">
+                  <IconoAlerta className="icono-inline" />
+                  Este nombre no tiene cartera. Revisa que esté escrito igual que en la base de clientes.
+                </p>
+              )}
+              <div className="pt-equipo-pie">
+                <EstadoGuardado pendiente={rosterSucio} reposo="Sin cambios por guardar." />
+                <button type="button" className="boton-guardar" disabled={!rosterSucio || guardando} onClick={() => guardar({ roster }, "Equipo guardado.")}>
+                  Guardar equipo
+                </button>
+              </div>
+            </section>
+
+            <section className="rep-tarjeta pt-equipo-tarjeta">
+              <div className="pt-equipo-cab">
+                <h3>Reglas del embudo</h3>
+                <p>Se guarda al cambiar.</p>
+              </div>
+              <Interruptor
+                etiqueta="Exigir certificado entregado para marcar una venta"
+                activo={estado.exigir_evidencia_venta}
+                onChange={(v) => guardar({ exigir_evidencia_venta: v }, v ? "Ahora una venta exige evidencia." : "Ya no se exige evidencia para vender.")}
+              />
+              <p className="rep-ayuda">
+                Con la regla activa, un lead solo pasa a un estado de venta si su contrato llegó a «Certificado entregado» (o «Cobertura
+                iniciada»). Una venta es pago y certificado, no interés.
               </p>
-            )}
-            <div className="pt-equipo-pie">
-              <EstadoGuardado pendiente={rosterSucio} reposo="Sin cambios por guardar." />
-              <button type="button" className="boton-guardar" disabled={!rosterSucio || guardando} onClick={() => guardar({ roster }, "Equipo guardado.")}>
-                Guardar equipo
-              </button>
-            </div>
-          </section>
-
-          <section className="rep-tarjeta pt-equipo-tarjeta">
-            <div className="pt-equipo-cab">
-              <h3>Reglas del embudo</h3>
-              <p>Se guarda al cambiar.</p>
-            </div>
-            <Interruptor
-              etiqueta="Exigir certificado entregado para marcar una venta"
-              activo={estado.exigir_evidencia_venta}
-              onChange={(v) => guardar({ exigir_evidencia_venta: v }, v ? "Ahora una venta exige evidencia." : "Ya no se exige evidencia para vender.")}
-            />
-            <p className="rep-ayuda">
-              Con la regla activa, un lead solo pasa a un estado de venta si su contrato llegó a «Certificado entregado» (o «Cobertura
-              iniciada»). Una venta es pago y certificado, no interés.
-            </p>
-          </section>
+            </section>
+          </div>
         </div>
-      </div>
 
-      <TarjetaSincronizacion sucursalId={sucursalId} />
+        <TarjetaSincronizacion sucursalId={sucursalId} />
+      </div>
     </div>
   );
 }

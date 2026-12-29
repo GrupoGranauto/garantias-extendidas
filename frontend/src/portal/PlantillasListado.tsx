@@ -213,7 +213,7 @@ export default function PlantillasListado() {
     : "";
 
   return (
-    <div className="pagina-formulario pt-plantillas">
+    <div className="pagina-formulario pt-plantillas pantalla-fija">
       <div className="pt-barra">
         <p className="pt-descripcion">Mensajes de WhatsApp que Meta revisa y aprueba. Solo con ellos puedes escribirle primero a un cliente.</p>
         <div className="pt-barra-acciones">
@@ -315,102 +315,104 @@ export default function PlantillasListado() {
       )}
 
       {plantillas && visibles.length > 0 && (
-        <div className="tabla-envoltura pt-envoltura">
-          <table className="tabla pt-tabla">
-            <thead>
-              <tr>
-                <th className="pt-col-nombre">Nombre</th>
-                {!idiomaUnico && <th>Idioma</th>}
-                <th>Categoría</th>
-                <th>Estado</th>
-                {reglas && <th>A quién se manda</th>}
-                <th className="pt-col-acciones">
-                  <span className="pt-oculto">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            {grupos.map((g) => (
-              <tbody key={g.clave}>
-                {g.titulo && (
-                  <tr className="pt-grupo">
-                    <th colSpan={columnas} scope="colgroup">
-                      <span className="pt-grupo-titulo">{g.titulo}</span>
-                      <span className="pt-grupo-total">{g.filas.length}</span>
-                      {g.nota && <span className="pt-grupo-nota">{g.nota}</span>}
-                    </th>
-                  </tr>
-                )}
-                {g.filas.map((p) => (
-                  <tr key={p.id}>
-                    <td className="pt-nombre">
-                      <span className="pt-nombre-visible">{p.nombre}</span>
-                      <code className="pt-nombre-tecnico" title="Nombre con el que está dada de alta en Meta">
-                        {p.nombre_tecnico}
-                      </code>
-                    </td>
-                    {!idiomaUnico && <td className="pt-secundario">{nombreIdioma(p.idioma)}</td>}
-                    <td className="pt-secundario">{ETIQUETA_CATEGORIA[p.categoria]}</td>
-                    <td className="pt-estado">
-                      <span className={`pastilla pastilla-${PASTILLA_ESTADO[p.estado]}`}>{ETIQUETA_ESTADO[p.estado]}</span>
-                      {p.estado === "rechazada" && p.motivo_rechazo && <p className="pt-motivo">{p.motivo_rechazo}</p>}
-                    </td>
-                    {reglas && (
-                      <td className="pt-celda-reglas">
-                        {/* La campaña ya va en el encabezado del grupo; aquí solo el resto de las condiciones */}
-                        {resumenReglas(reglas.reglas[p.id], reglas.catalogo, { sinCampana: true })}
+        <div className="pantalla-fija-lista">
+          <div className="tabla-envoltura pt-envoltura">
+            <table className="tabla pt-tabla">
+              <thead>
+                <tr>
+                  <th className="pt-col-nombre">Nombre</th>
+                  {!idiomaUnico && <th>Idioma</th>}
+                  <th>Categoría</th>
+                  <th>Estado</th>
+                  {reglas && <th>A quién se manda</th>}
+                  <th className="pt-col-acciones">
+                    <span className="pt-oculto">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              {grupos.map((g) => (
+                <tbody key={g.clave}>
+                  {g.titulo && (
+                    <tr className="pt-grupo">
+                      <th colSpan={columnas} scope="colgroup">
+                        <span className="pt-grupo-titulo">{g.titulo}</span>
+                        <span className="pt-grupo-total">{g.filas.length}</span>
+                        {g.nota && <span className="pt-grupo-nota">{g.nota}</span>}
+                      </th>
+                    </tr>
+                  )}
+                  {g.filas.map((p) => (
+                    <tr key={p.id}>
+                      <td className="pt-nombre">
+                        <span className="pt-nombre-visible">{p.nombre}</span>
+                        <code className="pt-nombre-tecnico" title="Nombre con el que está dada de alta en Meta">
+                          {p.nombre_tecnico}
+                        </code>
                       </td>
-                    )}
-                    <td className="pt-acciones">
-                      <div className="pt-acciones-fila">
-                        {(p.estado === "borrador" || p.estado === "rechazada") && (
-                          <>
-                            <Link to={`/plantillas/${p.id}/editar`} className="boton-tenue">
-                              Editar
+                      {!idiomaUnico && <td className="pt-secundario">{nombreIdioma(p.idioma)}</td>}
+                      <td className="pt-secundario">{ETIQUETA_CATEGORIA[p.categoria]}</td>
+                      <td className="pt-estado">
+                        <span className={`pastilla pastilla-${PASTILLA_ESTADO[p.estado]}`}>{ETIQUETA_ESTADO[p.estado]}</span>
+                        {p.estado === "rechazada" && p.motivo_rechazo && <p className="pt-motivo">{p.motivo_rechazo}</p>}
+                      </td>
+                      {reglas && (
+                        <td className="pt-celda-reglas">
+                          {/* La campaña ya va en el encabezado del grupo; aquí solo el resto de las condiciones */}
+                          {resumenReglas(reglas.reglas[p.id], reglas.catalogo, { sinCampana: true })}
+                        </td>
+                      )}
+                      <td className="pt-acciones">
+                        <div className="pt-acciones-fila">
+                          {(p.estado === "borrador" || p.estado === "rechazada") && (
+                            <>
+                              <Link to={`/plantillas/${p.id}/editar`} className="boton-tenue">
+                                Editar
+                              </Link>
+                              <button
+                                type="button"
+                                className="boton-tenue"
+                                onClick={() => enviarARevision(p)}
+                                disabled={enviandoId === p.id}
+                              >
+                                {enviandoId === p.id ? "Enviando…" : "Enviar a revisión"}
+                              </button>
+                            </>
+                          )}
+                          {p.estado === "aprobada" && (
+                            <Link
+                              to={`/plantillas/${p.id}/editar`}
+                              className="boton-tenue"
+                              title="Ver la plantilla y ligar sus variables a datos del lead"
+                            >
+                              Ver y ligar variables
                             </Link>
+                          )}
+                          {reglas && (
                             <button
                               type="button"
                               className="boton-tenue"
-                              onClick={() => enviarARevision(p)}
-                              disabled={enviandoId === p.id}
+                              onClick={() => setEditandoReglas(p)}
+                              title="Elegir a qué leads se les puede mandar en un envío masivo"
                             >
-                              {enviandoId === p.id ? "Enviando…" : "Enviar a revisión"}
+                              A quién
                             </button>
-                          </>
-                        )}
-                        {p.estado === "aprobada" && (
-                          <Link
-                            to={`/plantillas/${p.id}/editar`}
-                            className="boton-tenue"
-                            title="Ver la plantilla y ligar sus variables a datos del lead"
-                          >
-                            Ver y ligar variables
-                          </Link>
-                        )}
-                        {reglas && (
+                          )}
                           <button
                             type="button"
-                            className="boton-tenue"
-                            onClick={() => setEditandoReglas(p)}
-                            title="Elegir a qué leads se les puede mandar en un envío masivo"
+                            className="boton-tenue boton-peligro pt-eliminar"
+                            onClick={() => setPorEliminar(p)}
+                            aria-label={`Eliminar «${p.nombre}»`}
                           >
-                            A quién
+                            Eliminar
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className="boton-tenue boton-peligro pt-eliminar"
-                          onClick={() => setPorEliminar(p)}
-                          aria-label={`Eliminar «${p.nombre}»`}
-                        >
-                          Eliminar
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+          </div>
         </div>
       )}
 

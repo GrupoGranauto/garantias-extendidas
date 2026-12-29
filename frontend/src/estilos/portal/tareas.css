@@ -54,10 +54,10 @@
   border-radius: 10px;
 }
 
-/* Encabezado pegado debajo de la topbar mientras se recorre el grupo (sin overflow en la tarjeta: lo rompería) */
+/* Encabezado pegado arriba mientras se recorre el grupo (sin overflow en la tarjeta: lo rompería) */
 .pt-tareas .pt-tareas-grupo-cab {
   position: sticky;
-  top: var(--topbar-alto, 58px);
+  top: var(--tope, var(--topbar-alto));
   z-index: 2;
   display: flex;
   align-items: center;
